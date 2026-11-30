@@ -158,6 +158,31 @@ export function narrationDrift(solutionText: string, narration: NarrationWord[] 
 }
 
 /**
+ * A transcript can time a word far from where it was said: after leaving out a 20-second Arabic
+ * reading it put "Türkçesi" at 0.1 s. That match would squeeze all the script before it into no
+ * time (its captions vanish under the next ones), so it is dropped when the audio up to the next
+ * match has room for both stretches; a passage the voice really skipped leaves no such room.
+ */
+function dropSqueezingAnchors(anchors: Map<number, number>, source: ReturnType<typeof tokens>,
+  spoken: ReturnType<typeof spokenTokens>, solutionText: string, duration: number): Map<number, number> {
+  const entries = [...anchors].sort((a, b) => a[0] - b[0]);
+  const need = (from: number, to: number) => from < to ? speechSeconds(solutionText.slice(source[from].sourceStart, source[to - 1].sourceEnd)) : 0;
+  const kept: Array<[number, number]> = [];
+  entries.forEach(([i, j], k) => {
+    const previous = kept[kept.length - 1];
+    const from = previous ? spoken[previous[1]].end : 0;
+    const before = need(previous ? previous[0] + 1 : 0, i);
+    if (before >= 3 && spoken[j].start - from < .25 * before) {
+      const next = entries[k + 1];
+      const room = (next ? spoken[next[1]].start : duration) - from;
+      if (room >= .75 * (before + need(i, next ? next[0] : source.length))) return;
+    }
+    kept.push([i, j]);
+  });
+  return new Map(kept);
+}
+
+/**
  * Align the complete supplied script, not just animation triggers. A monotonic
  * sequence match prevents repeated phrases from jumping to the first occurrence.
  * Unrecognized Arabic stays original Unicode; Turkish anchors estimate its time.
@@ -170,7 +195,7 @@ export function alignSolutionNarration(
   const duration = Number.isFinite(totalDuration) && totalDuration > 0 ? totalDuration : 15;
   const source = tokens(solutionText);
   const spoken = spokenTokens(narration, duration);
-  const anchors = sequenceAnchors(source, spoken);
+  const anchors = dropSqueezingAnchors(sequenceAnchors(source, spoken), source, spoken, solutionText, duration);
   const matchedRatio = source.length ? anchors.size / source.length : 0;
   if (matchedRatio < 0.18) anchors.clear();
   const words: SourceNarrationWord[] = source.map(part => ({ ...part, start: 0, end: 0, matched: false }));

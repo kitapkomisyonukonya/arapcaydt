@@ -1,0 +1,217 @@
+{
+ "note": "Yeni Soru 5 (30 Kasım): Transcribe ilk 22 saniyeyi yazmadı, Türkçesi kelimesini 0,1 saniyeye koydu.",
+ "solutionText": "Soruya bakalım\n‏بَعْدَ انْتِهاءِ الْمُباراةِ، أَشارَ الْمُعَلِّقُ إِلى اللّاعِبينَ الَّذينَ يَحْتَفِلونَ أَمامَ الْكاميرا وَقالَ:  هُمْ أَبْطالُ الْمَوْسِمِ.‏\nTürkçesi: Maçın bitiminden sonra yorumcu, kameranın önünde kutlama yapan oyuncuları göstererek: “[…] sezonun şampiyonlarıdır.” dedi.\nAnaliz: Oyuncular kameranın önündedir, yakındır. Haber أَبْطَالُ akıllı çoğuldur.\nŞıkları inceleyelim:\nA) هٰذِهِ — Olmaz. Tekil müennes (veya akılsız çoğul) içindir.\nB) ذٰلِكَ — Olmaz. Uzak, tekil müzekker içindir.\nC) هاتانِ — Olmaz. İkil müennes içindir.\nD) هٰؤُلاءِ — Olabilir. Yakın, akıllı çoğul işaret ismidir: “Bunlar sezonun şampiyonlarıdır.”\nE) ذانِكَ — Olmaz. Uzak, ikil içindir.\nDoğru cevap: D) هٰؤُلاءِ\n",
+ "duration": 62.6,
+ "words": [
+  {
+   "text": "Türkçe'si",
+   "start": 0.1,
+   "end": 0.2
+  },
+  {
+   "text": "Analiz",
+   "start": 22.3,
+   "end": 22.7
+  },
+  {
+   "text": "Oyuncular",
+   "start": 23.4,
+   "end": 24
+  },
+  {
+   "text": "kameranın",
+   "start": 24.1,
+   "end": 24.6
+  },
+  {
+   "text": "önündedir,",
+   "start": 24.6,
+   "end": 25.3
+  },
+  {
+   "text": "yakındır.",
+   "start": 25.4,
+   "end": 25.9
+  },
+  {
+   "text": "Haber",
+   "start": 26.7,
+   "end": 27.1
+  },
+  {
+   "text": "akıllı",
+   "start": 28.4,
+   "end": 28.8
+  },
+  {
+   "text": "çoğuldur.",
+   "start": 28.8,
+   "end": 29.3
+  },
+  {
+   "text": "Şıkları",
+   "start": 30.2,
+   "end": 30.6
+  },
+  {
+   "text": "inceleyelim.",
+   "start": 30.6,
+   "end": 31.2
+  },
+  {
+   "text": "Olmaz.",
+   "start": 33.5,
+   "end": 34
+  },
+  {
+   "text": "Tekil",
+   "start": 34.3,
+   "end": 34.6
+  },
+  {
+   "text": "müennes",
+   "start": 34.6,
+   "end": 35.2
+  },
+  {
+   "text": "veya",
+   "start": 35.4,
+   "end": 35.6
+  },
+  {
+   "text": "akılsız",
+   "start": 35.6,
+   "end": 36.1
+  },
+  {
+   "text": "çoğul",
+   "start": 36.1,
+   "end": 36.4
+  },
+  {
+   "text": "içindir.",
+   "start": 36.4,
+   "end": 36.8
+  },
+  {
+   "text": "Olmaz.",
+   "start": 39.3,
+   "end": 39.8
+  },
+  {
+   "text": "Uzak",
+   "start": 40.1,
+   "end": 40.5
+  },
+  {
+   "text": "tekil",
+   "start": 40.5,
+   "end": 40.8
+  },
+  {
+   "text": "müzekker",
+   "start": 40.8,
+   "end": 41.3
+  },
+  {
+   "text": "içindir.",
+   "start": 41.3,
+   "end": 41.7
+  },
+  {
+   "text": "Olmaz.",
+   "start": 44.3,
+   "end": 44.8
+  },
+  {
+   "text": "İkil",
+   "start": 45,
+   "end": 45.3
+  },
+  {
+   "text": "müennes",
+   "start": 45.3,
+   "end": 45.9
+  },
+  {
+   "text": "içindir.",
+   "start": 45.9,
+   "end": 46.3
+  },
+  {
+   "text": "Olabilir.",
+   "start": 49,
+   "end": 49.6
+  },
+  {
+   "text": "Yakın",
+   "start": 49.9,
+   "end": 50.3
+  },
+  {
+   "text": "akıllı",
+   "start": 50.4,
+   "end": 50.8
+  },
+  {
+   "text": "çoğul",
+   "start": 50.8,
+   "end": 51.2
+  },
+  {
+   "text": "işaret",
+   "start": 51.2,
+   "end": 51.6
+  },
+  {
+   "text": "ismidir.",
+   "start": 51.6,
+   "end": 52.1
+  },
+  {
+   "text": "Bunlar",
+   "start": 52.5,
+   "end": 53
+  },
+  {
+   "text": "sezonun",
+   "start": 53,
+   "end": 53.5
+  },
+  {
+   "text": "şampiyonlarıdır.",
+   "start": 53.5,
+   "end": 54.4
+  },
+  {
+   "text": "Olmaz.",
+   "start": 57.2,
+   "end": 57.8
+  },
+  {
+   "text": "Uzak",
+   "start": 58,
+   "end": 58.4
+  },
+  {
+   "text": "ikil",
+   "start": 58.5,
+   "end": 58.8
+  },
+  {
+   "text": "içindir.",
+   "start": 58.8,
+   "end": 59.2
+  },
+  {
+   "text": "Doğru",
+   "start": 59.9,
+   "end": 60.2
+  },
+  {
+   "text": "cevap",
+   "start": 60.2,
+   "end": 60.6
+  }
+ ]
+}

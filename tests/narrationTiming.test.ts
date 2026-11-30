@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseSolutionSemantics } from '../src/services/analysis/solutionParser';
 import { narrationDrift, alignEventsWithNarration, alignSolutionNarration } from '../src/services/analysis/timelineAligner';
 import type { AnnotationRegion, NarrationWord } from '../src/types';
@@ -111,4 +112,16 @@ test('a transcript that leaves out a read Arabic sentence does not push its unde
   const arabic = alignSolutionNarration(text, spoken, 20).words.filter(w => /[\u0621-\u064A]/.test(w.text));
   assert.ok(arabic[0].start < 3, `the sentence starts right after "okuyalım" (${arabic[0].start.toFixed(1)} s)`);
   assert.ok(arabic[arabic.length - 1].end <= 13.9 + 1e-9, 'and is over before "Cümlede"');
+});
+
+test('a word timed at the start, before a reading the transcript left out, does not squeeze the script into no time', () => {
+  // Transcribe wrote nothing for the first 22 s (Arabic reading and its translation) but put "Türkçe'si" at 0.1 s.
+  const { solutionText, words, duration } = JSON.parse(readFileSync(new URL('./fixtures/narration-anlik-ilk-kelime.json', import.meta.url), 'utf8'));
+  const { captions } = alignSolutionNarration(solutionText, words, duration);
+  const arabic = captions.filter(c => /[ء-ي]{3}/.test(c.text) && c.start < 22.3);
+  assert.ok(arabic.length >= 2, 'the Arabic sentences have captions');
+  for (const c of arabic) assert.ok(c.end - c.start > 1.5, `"${c.text.slice(0, 20)}…" is on screen long enough (${c.start.toFixed(2)}–${c.end.toFixed(2)})`);
+  const translation = captions.find(c => c.text.startsWith('Türkçesi'))!;
+  assert.ok(translation.start > 5, 'the translation comes after the Arabic reading');
+  assert.ok(captions.find(c => c.text.startsWith('Analiz'))!.start >= 22, 'later matches still hold');
 });

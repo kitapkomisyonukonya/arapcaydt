@@ -17,6 +17,7 @@ export const NEWS: NewsEntry[] = [
         items: [
           { text: 'Çözüm metninde “C ve E harftir” gibi şık harfi geçince stüdyo bazen şık kutusunu çözümün içine koyuyordu. Artık şık kutuları yalnız şıkların sırasına konuyor.', help: 'isaretler' },
           { text: 'Şıkları alt alta olan sorularda şık kutuları artık görseldeki yazıya göre çiziliyor: kısa şıkta yalnız harfi değil şıkkın tamamını, uzun şıkta satırın sonuna kadar kapsıyor ve yandaki çözüm kutusuna taşmıyor.', help: 'isaretler' },
+          { text: 'Sesin başında okunan Arapça cümle bazen zaman şeridinde Türkçe cümlenin altında kalıyor, altyazıda da bir an görünüp kayboluyordu. Artık kendi okunduğu yerde duruyor; altını çizen çizgiyi de o yere göre ayarlayabilirsiniz.', help: 'seslendirme' },
         ],
       },
     ],
