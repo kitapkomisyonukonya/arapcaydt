@@ -8,7 +8,8 @@ import { parseSolutionSemantics } from '../analysis/solutionParser';
 import { alignEventsWithNarration, alignSolutionNarration } from '../analysis/timelineAligner';
 import { OCRProgress, OCRResult } from '../ocr/ocrTypes';
 import { learnTemplate, matchProfile, stripTemplateWords } from '../ocr/templateProfile';
-import { imageSignature, loadTemplateProfiles, saveTemplateProfiles } from '../ocr/templateStore';
+import { imageGray, imageSignature, loadTemplateProfiles, saveTemplateProfiles } from '../ocr/templateStore';
+import { fitOptionsToInk } from '../ocr/optionInk';
 
 export interface LocalPipelineProgress {
   stage: 'ocr' | 'detect_layout' | 'arabic_matching' | 'semantic_parsing' | 'timeline_align' | 'completed';
@@ -112,6 +113,9 @@ export class LocalVideoPipeline {
 
     const ocrResult = stripTemplateWords(dropAnswerBadge(rawOcr), template);
     const layout = detectYdtQuestionRegions(ocrResult);
+    // Where each option's print ends on the picture, not only where its reading ends.
+    const gray = await imageGray(imageUrl, 1200);
+    if (gray) fitOptionsToInk(layout.regions, gray, ocrResult.words);
     const manual = (params.existingRegions || []).filter(r => r.manuallyAdjusted);
     const suppressed = new Set(params.suppressedRegionIds || []);
     const finalRegions: AnnotationRegion[] = layout.regions.filter(r => !suppressed.has(r.id));

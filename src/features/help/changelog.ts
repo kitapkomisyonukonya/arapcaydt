@@ -10,12 +10,13 @@ export const NEWS: NewsEntry[] = [
   {
     id: '2026-11-30',
     date: '30 Kasım 2026',
-    title: 'Çözümdeki şık harfleri',
+    title: 'Şık kutuları yazıya göre',
     groups: [
       {
         title: 'İşaretler',
         items: [
           { text: 'Çözüm metninde “C ve E harftir” gibi şık harfi geçince stüdyo bazen şık kutusunu çözümün içine koyuyordu. Artık şık kutuları yalnız şıkların sırasına konuyor.', help: 'isaretler' },
+          { text: 'Şıkları alt alta olan sorularda şık kutuları artık görseldeki yazıya göre çiziliyor: kısa şıkta yalnız harfi değil şıkkın tamamını, uzun şıkta satırın sonuna kadar kapsıyor ve yandaki çözüm kutusuna taşmıyor.', help: 'isaretler' },
         ],
       },
     ],
