@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-11-30',
+    date: '30 Kasım 2026',
+    title: 'Çözümdeki şık harfleri',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Çözüm metninde “C ve E harftir” gibi şık harfi geçince stüdyo bazen şık kutusunu çözümün içine koyuyordu. Artık şık kutuları yalnız şıkların sırasına konuyor.', help: 'isaretler' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-11-23',
     date: '23 Kasım 2026',
     title: 'Kısa şıklarda şık kutusu',

@@ -142,3 +142,23 @@ test('a long last option keeps all its lines', () => {
   const e = detectYdtQuestionRegions({ words, lines: [], text: '', imageWidth: 1920, imageHeight: 1080 }).regions.find(r => r.id === 'option-e')!;
   assert.ok(e.y + e.height >= .8 + 4 * .025 + .017, `${e.y + e.height}`);
 });
+
+// A Soru çöz slide: options in one column, the highlighted answer's label (A) not read, and the
+// solution panel on the right naming options by letter ("A ve C fiil, E harftir").
+test('A letter in the solution text is not an option label', () => {
+  const words = [
+    word('بعد', .5, .36, .06), word('المريض', .6, .36, .08),
+    word('B)', .061, .567, .03), word('الى', .1, .567, .04),
+    word('C)', .061, .656, .03), word('على', .1, .656, .04),
+    word('D)', .061, .745, .03), word('ك', .1, .745, .02),
+    word('E)', .061, .834, .03), word('حتى', .1, .834, .04),
+    word('oturdu."', .56, .62, .07), word('A', .64, .62, .015), word('ve', .66, .62, .02), word('C', .69, .62, .015),
+    word('fiil,', .56, .67, .04), word('E', .61, .67, .015), word('harftir.', .63, .67, .07),
+  ];
+  const regions = detectYdtQuestionRegions({ words, lines: [], text: '', imageWidth: 2400, imageHeight: 1350 }).regions;
+  for (const id of ['option-a', 'option-b', 'option-c', 'option-d', 'option-e']) {
+    const box = regions.find(r => r.id === id);
+    assert.ok(!box || box.x < .2, `${id} stays in the option column: ${JSON.stringify(box)}`);
+  }
+  assert.ok(regions.find(r => r.id === 'option-e')!.content?.includes('حتى'));
+});

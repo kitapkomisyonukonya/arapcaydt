@@ -138,6 +138,28 @@ function chooseMarkers(candidates: DetectedOptionMarker[]): Map<OptionLetter, De
     });
     if (options[0]) selected.set(letter, options[0]);
   }
+  // Labels sit on a lattice: a column, a row, or the A B / C D / E grid, in reading order. A letter
+  // off it is one the solution text mentions ("C ve E harftir"): take that letter's candidate on
+  // the lattice, or none.
+  const column = (a: DetectedOptionMarker, b: DetectedOptionMarker) => a !== b && Math.abs(a.word.x - b.word.x) < .03;
+  const row = (a: DetectedOptionMarker, b: DetectedOptionMarker) => a !== b
+    && Math.abs(a.word.y + a.word.height / 2 - b.word.y - b.word.height / 2) < Math.max(a.word.height, b.word.height) * .6;
+  const before = (a: DetectedOptionMarker, b: DetectedOptionMarker) => row(a, b) ? a.word.x < b.word.x : a.word.y < b.word.y;
+  const onLattice = (m: DetectedOptionMarker, others: DetectedOptionMarker[]) => {
+    if (others.some(o => column(o, m))) return true;
+    // E may stand alone under the grid, centred (A B / C D / E).
+    if (m.letter === 'E' && others.every(o => o.word.y + o.word.height < m.word.y)
+      && m.word.x < Math.max(...others.map(o => o.word.x)) + .03) return true;
+    const columns = others.some(a => others.some(b => column(a, b)));
+    return others.some(p => row(p, m) && (!columns || others.some(o => column(o, p))))
+      && others.every(o => before(o, m) === LETTER_ORDER.indexOf(o.letter) < LETTER_ORDER.indexOf(m.letter));
+  };
+  for (const [letter, marker] of [...selected]) {
+    const others = [...selected.values()].filter(m => m !== marker);
+    if (!others.some(a => others.some(b => column(a, b) || row(a, b))) || onLattice(marker, others)) continue;
+    const replacement = candidates.find(c => c.letter === letter && onLattice(c, others));
+    if (replacement) selected.set(letter, replacement); else selected.delete(letter);
+  }
   return selected;
 }
 
