@@ -61,6 +61,19 @@ export function spokenOptionLetters(text: string): string {
   return text.replace(/(^|\n)([ \t]*)([A-E])\)(?=[ \t]*[\u0600-\u06FF])/g, (_, start, space, letter) => `${start}${space}${LETTER_NAMES[letter]},`);
 }
 
+/**
+ * A question's blank is written many ways ("…", "....", "_____"). The spoken copy writes each as
+ * one "…" so the voice sees the gap the prompt describes (and never reads underscores aloud).
+ */
+export function spokenBlanks(text: string): string {
+  return text.replace(/[ \t]*(?:…|\.{2,}|_{3,})(?:[ \t]*(?:…|\.{2,}|_{3,}))*[ \t]*/g, (gap, offset: number, whole: string) => {
+    const end = offset + gap.length;
+    const before = offset > 0 && whole[offset - 1] !== '\n' ? ' ' : '';
+    const after = end < whole.length && whole[end] !== '\n' ? ' ' : '';
+    return `${before}…${after}`;
+  });
+}
+
 /** The shared list; empty (never an error) before the migration is run or when it cannot be read. */
 export async function loadPronunciations(db: any): Promise<Pronunciation[]> {
   try {

@@ -8,6 +8,20 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-02',
+    date: '2 Aralık 2026',
+    title: 'Model sorusu günde bir kez',
+    groups: [
+      {
+        title: 'Seslendirme',
+        items: [
+          { text: 'En üst düzey modelin hakkı bitince çıkan **Sonraki modele geç** sorusu artık günde bir kez çıkıyor. Bir kez onaylarsanız o gün sesler sormadan sonraki modelle yapılır; haklar yenilenince soru yeniden sorulur.', help: 'seslendirme' },
+          { text: '“okul … gidecek” gibi boşluklu cümlelerde ses boşluğu doldurup “okula gidecek” diye okuyabiliyordu. Artık boşlukta kısa bir duraklama yapıp cümleyi yazıldığı gibi okuması isteniyor. Görünen soru metni değişmiyor.', help: 'seslendirme' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-11-30',
     date: '30 Kasım 2026',
     title: 'Şık kutuları yazıya göre',

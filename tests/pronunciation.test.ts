@@ -90,3 +90,12 @@ test('an option letter before Arabic text is spelled the Turkish way in the spok
   const text = 'Soruya bakalım:\nD) يَا وَالِدَتِي أَنْتِ\nOlmaz.\nE) الْقِطَّةُ حَيَوَانٌ\nDoğru cevap E seçeneği.\nC) Yalnız II';
   assert.equal(spokenOptionLetters(text), 'Soruya bakalım:\nDe, يَا وَالِدَتِي أَنْتِ\nOlmaz.\nE, الْقِطَّةُ حَيَوَانٌ\nDoğru cevap E seçeneği.\nC) Yalnız II');
 });
+
+test('a question blank reaches the voice as one "…" and the words around it stay as written', async () => {
+  const { spokenBlanks } = await import('../server/pronunciation');
+  assert.equal(spokenBlanks('Ali okul … gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('Ali okul.....gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('Ali okul _____ gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('ذَهَبَ ... الْمَدْرَسَةِ\n.... gidecek'), 'ذَهَبَ … الْمَدْرَسَةِ\n… gidecek');
+  assert.equal(spokenBlanks('Soru 3. Cevap A.'), 'Soru 3. Cevap A.');
+});

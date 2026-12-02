@@ -131,7 +131,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         items: [
           'Her seslendirme, her cümle düzeltmesi ve her örnek ses 1 hak kullanır; çok uzun metinler bölüm başına 1 hak kullanır.',
           'Günlük ücretsiz haklar Türkiye saatiyle 10:00’da (yaz saatinde 11:00) yenilenir. “Bugünkü ücretsiz ses hakkı bitti” yazarsa yenilenmeyi bekleyin ya da kendi Google anahtarınızı ekleyin (bkz. **Google anahtarı alma**).',
-          'Sesler önce **en üst düzey modelle** üretilir. Bu modelin günlük hakkı bitince stüdyo bugün kaç ses kullandığınızı yazar ve sorar: **Sonraki modele geç** derseniz ses sonraki modelle üretilir; **Kapat** derseniz hiçbir hak harcanmaz.',
+          'Sesler önce **en üst düzey modelle** üretilir. Bu modelin günlük hakkı bitince stüdyo bugün kaç ses kullandığınızı yazar ve sorar: **Sonraki modele geç** derseniz ses sonraki modelle üretilir ve o gün bu soru bir daha sorulmaz; **Kapat** derseniz hiçbir hak harcanmaz.',
           '“Google’dan cevap gelmedi” yazarsa Google o an yoğundur; birkaç dakika sonra tekrar deneyin.',
           'Ses hazırlanınca stüdyo her kelimenin seste ne zaman okunduğunu çıkarır. Google yoğun olduğunda verdiği “yoğunuz” cevabı da günlük kelime zamanı hakkından düşer; bu yüzden stüdyo Google’a bir kez sorar, yoğunsa tekrar tekrar denemez. Google o an yoğunsa bu iş sizin tarayıcınızda yapılır; biraz uzun sürebilir, sayfayı kapatmayın. Uzun seslerde de sesin tamamı dinlenir.',
           '“Google bu metni seslendirmedi” yazarsa Google o metni kabul etmiyordur (bazı ayet, hadis ya da hastalık anlatan pasajlarda olabiliyor). Aynı metinle yeniden denemek sonuç vermez; stüdyo aynı gün aynı metni tekrar göndermez, böylece hakkınız boşa gitmez. Metinde küçük bir değişiklik yapıp yeniden deneyin ya da sesi kendiniz kaydedip yükleyin.',
@@ -163,6 +163,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     tips: [
       'Klavyeyle: **Boşluk** oynatır/durdurur, **← →** önceki/sonraki cümleyi seçer (**Shift** ile seçime ekler), **Enter** seçili yeri dinletir, **Esc** seçimi kaldırır.',
       'Ekranınız küçükse sağ üstteki **Tam ekranda düzenle** ile yalnız soru ve şerit kalır; **Paneli gizle** sağ paneli kapatır.',
+      'Boşluklu cümleleri (“okul … gidecek”) metne yazıldığı gibi yazın. Ses boşlukta kısa bir duraklama yapar, eksik eki ya da kelimeyi kendisi tamamlamaz. Yine de tamamlarsa o cümleyi yeniden seslendirin.',
     ],
   },
   {

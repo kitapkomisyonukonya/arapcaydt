@@ -28,17 +28,38 @@ export class TopModelUnavailableError extends VoiceUnavailableError {
   }
 }
 
-/** Asked once per narration before the next model is used; true lets it voice. */
+/** Asked before the next model is used, at most once per Google quota day; true lets it voice. */
 export type AskLowerModel = (error: TopModelUnavailableError) => Promise<boolean>;
 
-/** The teacher's question before the next model voices (asked with the studio's confirm dialog). */
+/** Google's quota day (midnight in California), the same day the server counts voices in. */
+export const voiceQuotaDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(now);
+const LOWER_AGREED_KEY = 'studio.lowerModelAgreedDay';
+
+/**
+ * The teacher already said "Sonraki modele geç" today in this browser. Voices then go straight to
+ * the next model when the best one is used up; the server still tries the best model first.
+ */
+export function lowerModelAgreedToday(now = new Date()): boolean {
+  try { return localStorage.getItem(LOWER_AGREED_KEY) === voiceQuotaDay(now); } catch { return false; }
+}
+
+function rememberLowerAgreed(now = new Date()) {
+  try { localStorage.setItem(LOWER_AGREED_KEY, voiceQuotaDay(now)); } catch { /* asked again next time */ }
+}
+
+/** The teacher's question before the next model voices (asked with the studio's confirm dialog), once a day. */
 export function askLowerWith(confirm: (options: { title: string; message: string; confirmLabel: string; cancelLabel: string }) => Promise<boolean>): AskLowerModel {
-  return error => confirm({
-    title: 'En üst düzey modelin bugünkü kullanım hakkı bitti',
-    message: `${error.used !== undefined && error.limit ? `Bugün ${error.used} / ${error.limit} ses kullanıldı. ` : ''}Sonraki modelle seslendirmeye devam edebilirsiniz. En üst düzey modelin hakkı her gün saat ${quotaResetClock()}’da yenilenir.`,
-    confirmLabel: 'Sonraki modele geç',
-    cancelLabel: 'Kapat',
-  });
+  return async error => {
+    if (lowerModelAgreedToday()) return true;
+    const agreed = await confirm({
+      title: 'En üst düzey modelin bugünkü kullanım hakkı bitti',
+      message: `${error.used !== undefined && error.limit ? `Bugün ${error.used} / ${error.limit} ses kullanıldı. ` : ''}Sonraki modelle seslendirmeye devam edebilirsiniz; bugün bu soru bir daha sorulmaz. En üst düzey modelin hakkı her gün saat ${quotaResetClock()}’da yenilenir.`,
+      confirmLabel: 'Sonraki modele geç',
+      cancelLabel: 'Kapat',
+    });
+    if (agreed) rememberLowerAgreed();
+    return agreed;
+  };
 }
 
 /** What the teacher is told when /api/gemini/generate refuses. */
@@ -127,8 +148,8 @@ class NarrationService {
    * finishes in time and skips less) and the parts are joined on the server into one narration.
    */
   async generateNarration(req: GenerateNarrationRequest, onPart?: (done: number, total: number) => void, askLower?: AskLowerModel): Promise<GenerateNarrationResponse> {
-    // Once the teacher agreed to a backup model, the remaining parts may use it too.
-    let allowLower = false;
+    // Once the teacher agreed to the next model (today, or for an earlier part), it may voice without asking.
+    let allowLower = !!askLower && lowerModelAgreedToday();
     const voice = async (text: string) => {
       try {
         return await this.generatePart({ ...req, text }, allowLower);
