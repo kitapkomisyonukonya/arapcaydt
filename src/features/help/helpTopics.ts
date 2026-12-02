@@ -58,6 +58,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     tips: [
       'Sorunun adını, koleksiyonunu (deneme adı) ve yılını sağdaki **Proje bilgileri** bölümünden değiştirebilirsiniz.',
+      '**DKAB LGS Deneme** türünde yalnız sorunun kendisini (PNG, JPG) yüklemeniz yeterli: stüdyo soruyu yeşil LGS şablonuna yerleştirir, sol üste koyar. Deneme numarası **Proje bilgileri**ndeki koleksiyon adından alınır (“LGS 3. Deneme” → “3. DENEME”); görseli yüklemeden önce koleksiyon adını yazın. Şablonu zaten olan görseller olduğu gibi kalır.',
       'Görseli yanlış yüklediyseniz **1 Soru** adımında **Görseli Değiştir** ile yenisini seçebilirsiniz. Ses daha önce hazırlandıysa yeniden seslendirmeniz gerekmez: ses ve çözüm metni korunur, işaretler yeni görsele göre kendiliğinden yeniden hazırlanır. Eski görselde elle yaptığınız işaret düzeltmeleri silinir; gerekirse yeni görselde tekrar yapın.',
     ],
   },
@@ -326,7 +327,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { text: 'Koleksiyon adını ve seçenekleri belirleyip **Başlat**’a basın. Tabloda her sorunun durumu görünür. İşlem bitene kadar sekmeyi açık tutun.' },
       { text: 'Videolar bitince tek bir ZIP dosyası olarak iner. Tekrar indirmek için **Hepsini ZIP olarak indir**, tek bir video için satırdaki **MP4** düğmesini kullanın.' },
     ],
-    tips: ['Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.'],
+    tips: ['Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.', '**DKAB LGS Deneme** türünde sorular yeşil LGS şablonuna kendiliğinden yerleşir; deneme numarası koleksiyon adından alınır.'],
   },
   {
     id: 'konu-anlatimi',

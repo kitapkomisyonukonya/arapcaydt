@@ -19,6 +19,12 @@ export const NEWS: NewsEntry[] = [
           { text: '“okul … gidecek” gibi boşluklu cümlelerde ses boşluğu doldurup “okula gidecek” diye okuyabiliyordu. Artık boşlukta kısa bir duraklama yapıp cümleyi yazıldığı gibi okuması isteniyor. Görünen soru metni değişmiyor.', help: 'seslendirme' },
         ],
       },
+      {
+        title: 'Soru görseli',
+        items: [
+          { text: 'DKAB LGS Deneme türünde artık yalnız sorunun kendisini yüklemeniz yeterli. Stüdyo soruyu yeşil LGS şablonunun içine, sol üste yerleştirir. Deneme numarasını koleksiyon adından alır (“LGS 3. Deneme” gibi).', help: 'yeni-soru' },
+        ],
+      },
     ],
   },
   {

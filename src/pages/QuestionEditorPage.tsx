@@ -10,7 +10,8 @@ import { useProjects } from '../features/projects/ProjectContext';
 import { VideoGenerationModal } from '../features/video/VideoGenerationModal';
 import type { LocalPipelineResult } from '../services/pipeline/localVideoPipeline';
 import { localOcrService } from '../services/ocr/localOcrService';
-import { readCompressedImage, saveFile } from '../services/narration/browserMedia';
+import { saveFile } from '../services/narration/browserMedia';
+import { readQuestionImage } from '../features/video/lgsTemplate';
 import { nextQuestionDraft } from '../features/projects/nextQuestion';
 import { exportProjectVideo, videoFileName } from '../features/video/exportProjectVideo';
 import { ExportStep } from '../features/question-editor/steps/ExportStep';
@@ -256,7 +257,7 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
     const keepsVoice = Boolean(currentProject.imageUrl) && voiceApproved(currentProject) && Boolean(currentProject.solutionText?.trim());
     if (losses && !await confirm({ title: 'Görsel değiştirilsin mi?', message: imageChangeNote(losses, keepsVoice), confirmLabel: 'Görseli değiştir', danger: !keepsVoice })) return;
     try {
-      setImage(await readCompressedImage(file), file.name);
+      setImage(await readQuestionImage(file, currentProject.category, currentProject.examName), file.name);
     } catch {
       toast.error('Görsel açılamadı.', { description: 'Dosya bozuk olabilir. Başka bir görsel deneyin ya da ekran görüntüsü alıp onu yükleyin.' });
       return;

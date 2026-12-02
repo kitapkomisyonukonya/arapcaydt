@@ -14,7 +14,7 @@ import { useAuth } from '../features/auth/AuthContext';
 import { newProjectDefaults } from '../features/settings/preferences';
 import { exportProjectVideo, videoFileName } from '../features/video/exportProjectVideo';
 import { askLowerWith, narrationService } from '../services/narration/narrationService';
-import { readAudioDuration, readCompressedImage, readDataUrl, saveFile } from '../services/narration/browserMedia';
+import { readAudioDuration, readDataUrl, saveFile } from '../services/narration/browserMedia';
 import { prepareUploadedNarration } from '../services/narration/uploadedNarration';
 import { localOcrService } from '../services/ocr/localOcrService';
 import { localVideoPipeline } from '../services/pipeline/localVideoPipeline';
@@ -23,6 +23,7 @@ import { localWhisperService } from '../services/whisper/localWhisperService';
 import { toast } from 'sonner';
 import { useConfirm } from '../components/common/ConfirmDialog';
 import { createZip, zipSafeName } from '../services/zip';
+import { readQuestionImage } from '../features/video/lgsTemplate';
 
 const stageLabels: Record<BatchRowState['stage'], string> = {
   waiting: 'Sırada', creating: 'Oluşturuluyor', voice: 'Ses', markers: 'İşaretler', video: 'MP4',
@@ -117,7 +118,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     const askLower = askLowerWith(confirm);
     const deps: BatchDeps<File> = {
       // Only question images go through this; MP3s use prepareUpload below.
-      readDataUrl: readCompressedImage,
+      readDataUrl: file => readQuestionImage(file, category, examName.trim()),
       createProject: p => projectRepository.create(p),
       loadProject: id => projectRepository.getById(id),
       saveProject: p => projectRepository.save(p),
