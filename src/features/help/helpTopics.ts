@@ -324,10 +324,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       { text: 'Sol menüden **Toplu Üretim**’i açın. **Soru görselleri** kutusuna tüm görselleri bırakın; dosya adlarında soru numarası olmalı (soru_3.png, S3.jpg, 3.png gibi).', image: 'toplu-uretim', alt: 'Toplu üretim sayfası' },
       { text: 'Sağdaki **Çözüm metinleri** kutusuna bütün çözümleri yazın. Her soru kendi satırında “Soru 3” gibi bir başlıkla başlamalıdır; bu başlık yalnız soruyu ayırır, seslendirmede okunmaz. Başlığın altındaki ilk cümle Türkçe olsun. İsterseniz MP3 dosyalarını da ekleyin; adındaki numara o soruya eşleşir.' },
+      { text: 'Başlatmadan önce tabloya bakın: her satırda seçtiğiniz görselin küçük resmi çözüm metninin yanında durur. Görsel başka bir setten geldiyse (dünkü klasör gibi) burada fark edip doğru dosyaları seçin.' },
       { text: 'Koleksiyon adını ve seçenekleri belirleyip **Başlat**’a basın. Tabloda her sorunun durumu görünür. İşlem bitene kadar sekmeyi açık tutun.' },
       { text: 'Videolar bitince tek bir ZIP dosyası olarak iner. Tekrar indirmek için **Hepsini ZIP olarak indir**, tek bir video için satırdaki **MP4** düğmesini kullanın.' },
     ],
-    tips: ['Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.', '**DKAB LGS Deneme** türünde sorular yeşil LGS şablonuna kendiliğinden yerleşir; deneme numarası koleksiyon adından alınır.'],
+    tips: ['Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.', 'Bir sorunun görseli yanlış çıktıysa soruyu açıp **1 Soru** adımında **Görseli Değiştir** ile doğrusunu yükleyin: ses korunur, işaretler yeni görsele göre yeniden hazırlanır.', '**DKAB LGS Deneme** türünde sorular yeşil LGS şablonuna kendiliğinden yerleşir; deneme numarası koleksiyon adından alınır.'],
   },
   {
     id: 'konu-anlatimi',

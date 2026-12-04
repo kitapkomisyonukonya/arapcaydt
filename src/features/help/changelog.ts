@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-04',
+    date: '4 Aralık 2026',
+    title: 'Toplu üretimde görsel önizlemesi',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Eşleşme tablosunda artık her sorunun görseli küçük resim olarak çözüm metninin yanında görünüyor. Başka bir setin görseli seçildiyse başlatmadan önce fark edebilirsiniz.', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-02',
     date: '2 Aralık 2026',
     title: 'Model sorusu günde bir kez',

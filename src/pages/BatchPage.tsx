@@ -245,7 +245,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
         const row = rows[item.number];
         return <tr key={item.number} className="border-t border-[#E5E4DC] align-top">
           <td className="p-3 font-semibold">{item.number}</td>
-          <td className="p-3">{item.image?.name || <span className="text-red-700">yok</span>}</td>
+          <td className="p-3">{item.image ? <ImageThumb file={item.image} /> : <span className="text-red-700">yok</span>}</td>
           <td className="p-3 max-w-xs"><span dir="auto" className="line-clamp-2 text-[#55544F]">{item.solution?.replace(/\s+/g, ' ').slice(0, 110) || <span className="text-red-700">yok</span>}</span></td>
           <td className="p-3">{item.answer || '—'}</td>
           <td className="p-3">{item.audio?.name || (generateVoice ? 'Otomatik' : 'Sonra')}</td>
@@ -269,4 +269,18 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     </table></div>}
     {!plan.items.length && <div className="library-empty"><Stack size={28} /><h3>Bir deneme ya da soru setini tek seferde hazırlayın</h3><p>Görsellerin adı soru numarasını içermeli; çözüm metni "Soru 1", "Soru 2" başlıklarıyla bölünmeli.</p></div>}
   </section>;
+}
+
+/** The chosen picture beside its solution text, so a picture from another set is seen before the batch starts. */
+function ImageThumb({ file }: { file: File }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const link = URL.createObjectURL(file);
+    setUrl(link);
+    return () => URL.revokeObjectURL(link);
+  }, [file]);
+  return <span className="block w-40">
+    {url && <img src={url} alt="" className="w-40 rounded border border-[#E5E4DC] bg-white" />}
+    <span className="block text-xs text-[#787670] mt-1 break-all">{file.name}</span>
+  </span>;
 }
