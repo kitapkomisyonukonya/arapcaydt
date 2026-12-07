@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-07',
+    date: '7 Aralık 2026',
+    title: 'Eksik şıklar yerinde',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Yeni Soru çöz slaytlarında stüdyo bazen yalnız B ve D şıklarını bulup A, C ve E\'yi (doğru şık dahil) bulamıyordu; tik de konmuyordu. Artık eksik şıklar aynı sıradaki yerlerine konuyor ve doğru şık işaretleniyor.', help: 'isaretler' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-04',
     date: '4 Aralık 2026',
     title: 'Toplu üretimde görsel önizlemesi',

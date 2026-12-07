@@ -307,8 +307,9 @@ function fitLabelSlots(anchors: DetectedOptionMarker[], pool: DetectedOptionMark
         && word.x + word.width > sx + w && word.x < sx + w * 4);
       // Three labels read in one evenly spaced column prove a slot inside it, or one step past it,
       // even when its option text was not read (the slide's own answer highlight hides it from OCR).
+      // Two labels a slot apart (B and D) do too: the step between them is the column's own.
       // A label-sized token in the column near the slot means a wrapped option moved the label: that one is it, not the slot.
-      const proven = slotAt === column && anchors.length >= 3 && k >= idx(first) - 1 && k <= idx(last) + 1
+      const proven = slotAt === column && (anchors.length >= 3 || span >= 2) && k >= idx(first) - 1 && k <= idx(last) + 1
         && !pool.some(c => !used.has(c) && Math.abs(c.word.x - sx) < w * 1.2 && Math.abs(cy(c) - slot.y) < step * .6);
       if (!text && !proven) return;
       const label: OCRWord = { text: `${letter})`, confidence: 40, x: sx, y: slot.y - h / 2, width: w, height: h,

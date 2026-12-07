@@ -162,3 +162,18 @@ test('A letter in the solution text is not an option label', () => {
   }
   assert.ok(regions.find(r => r.id === 'option-e')!.content?.includes('حتى'));
 });
+
+test('Only B and D read in one column: A, C and E take their places in it', () => {
+  // A "Soru çöz" slide whose short Arabic options and highlighted answer the reading missed.
+  const words = [
+    word('Aşağıdaki', .08, .26, .1), word('fiillerden', .19, .26, .1),
+    word('B)', .065, .54, .03), word('D)', .065, .72, .03),
+    word('Yaklaşma', .56, .63, .08), word('fiilleridir.', .7, .63, .09),
+  ];
+  const options = detectYdtQuestionRegions({ words, lines: [], text: '', imageWidth: 2400, imageHeight: 1350 }).regions
+    .filter(r => /^option-[a-e]$/.test(r.id)).sort((a, b) => a.y - b.y);
+  assert.deepEqual(options.map(r => r.id), ['option-a', 'option-b', 'option-c', 'option-d', 'option-e']);
+  for (const box of options) assert.ok(box.x < .1, `${box.id} stays in the column: ${box.x}`);
+  const c = options[2];
+  assert.ok(Math.abs(c.y + c.markerAnchor!.y * c.height - .65) < .03, 'C halfway between B and D');
+});
