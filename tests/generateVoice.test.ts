@@ -39,6 +39,13 @@ test('a blank is never filled in: both prompts tell the voice to keep incomplete
   assert.match(BLANKS, /Never fill a blank/);
 });
 
+test('a wrong option is read as written: both prompts forbid correcting grammar', async () => {
+  const { STYLE, WRONG_ON_PURPOSE } = await import('../api/gemini/generate');
+  assert.ok(STYLE.includes(WRONG_ON_PURPOSE));
+  assert.match(WRONG_ON_PURPOSE, /wrong on purpose/);
+  assert.match(WRONG_ON_PURPOSE, /Never correct/);
+});
+
 test('"Sonraki modele geç" is asked once per Google day, then voices go on without asking', async () => {
   const store = new Map<string, string>();
   (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };

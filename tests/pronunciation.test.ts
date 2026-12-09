@@ -98,4 +98,11 @@ test('a question blank reaches the voice as one "…" and the words around it st
   assert.equal(spokenBlanks('Ali okul _____ gidecek.'), 'Ali okul … gidecek.');
   assert.equal(spokenBlanks('ذَهَبَ ... الْمَدْرَسَةِ\n.... gidecek'), 'ذَهَبَ … الْمَدْرَسَةِ\n… gidecek');
   assert.equal(spokenBlanks('Soru 3. Cevap A.'), 'Soru 3. Cevap A.');
+  assert.equal(spokenBlanks('Ali okul _ _ _ gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('Ali okul ----- gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('Ali okul —— gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('Ali okul ( ) gidecek.'), 'Ali okul … gidecek.');
+  assert.equal(spokenBlanks('ذَهَبَ ‥ الْمَدْرَسَةِ'), 'ذَهَبَ … الْمَدْرَسَةِ');
+  // A single dash, a hyphenated word and a note in brackets stay as they are.
+  assert.equal(spokenBlanks('A) Türk-İslam (doğru) – yanlış'), 'A) Türk-İslam (doğru) – yanlış');
 });

@@ -8,6 +8,26 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-09',
+    date: '9 Aralık 2026',
+    title: 'Toplu üretim kaybolmuyor',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Toplu üretimdeki dosyalar, çözüm metni ve tablo artık saklanıyor. Başka sayfaya geçince ya da sayfayı yenileyince çalışmanız yerinde duruyor. Yeni bir set için **Temizle** düğmesi var.', help: 'toplu-uretim' },
+          { text: 'Tablodaki **Düzenle** soruyu editörde açıyor; üstteki oklarla toplu üretimdeki sonraki soruya geçebilir, **Toplu üretim** düğmesiyle tabloya dönebilirsiniz.', help: 'toplu-uretim' },
+        ],
+      },
+      {
+        title: 'Seslendirme',
+        items: [
+          { text: 'Şıklarda bilerek yanlış yazılan kelimeler (çeldiriciler) ve boşluklu cümleler artık yazıldığı gibi okunuyor; ses gramer hatasını düzeltmemesi için daha sıkı uyarılıyor. Boşluğu ----- ya da ( ) ile yazdığınızda da duraklama yapıyor.', help: 'seslendirme' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-07',
     date: '7 Aralık 2026',
     title: 'Eksik şıklar yerinde',

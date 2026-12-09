@@ -22,7 +22,7 @@ import { EditorStage } from '../features/question-editor/steps/EditorStage';
 import { ImageStep } from '../features/question-editor/steps/ImageStep';
 import { ProjectInfo } from '../features/question-editor/steps/ProjectInfo';
 import { MarksCheckStep } from '../features/question-editor/steps/MarksCheckStep';
-import { ArrowLeft, Check, CornersIn, CornersOut, Plus, SidebarSimple } from '@phosphor-icons/react';
+import { ArrowLeft, CaretLeft, CaretRight, Check, CornersIn, CornersOut, Plus, SidebarSimple } from '@phosphor-icons/react';
 import type { LeaveGuard } from '../layouts/AppLayout';
 import { APP_NAME } from '../config/brand';
 import { ReportProblem } from '../features/feedback/ReportProblem';
@@ -47,6 +47,10 @@ function hasAnimationPlan(project: QuestionProject | null | undefined) {
 
 interface QuestionEditorPageProps {
   onBack: () => void;
+  /** The Back button's page name (default "Sorularım"). */
+  backLabel?: string;
+  /** Opened from Toplu üretim: this question's place in the batch and its neighbours. */
+  batchNav?: { position: number; total: number; onPrevious?: () => void; onNext?: () => void };
   /** Opens the new-question dialog (shown when no question is open). */
   onNewQuestion?: () => void;
   /** Opens the next question of this one's series (download step). */
@@ -60,6 +64,8 @@ interface QuestionEditorPageProps {
 
 export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
   onBack,
+  backLabel = 'Sorularım',
+  batchNav,
   onNewQuestion,
   onNextQuestion,
   registerLeaveGuard,
@@ -365,8 +371,17 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
             className="flex items-center gap-1.5 text-xs font-semibold text-[#55544F] hover:text-[#1C1917] px-2.5 py-1.5 rounded hover:bg-[#F0EFEA] transition-colors cursor-pointer"
           >
             <ArrowLeft size={16} />
-            <span>Sorularım</span>
+            <span>{backLabel}</span>
           </button>
+          {batchNav && (
+            <span className="flex items-center gap-1 text-xs font-semibold text-[#55544F]">
+              <button type="button" disabled={!batchNav.onPrevious} onClick={batchNav.onPrevious} title="Toplu üretimdeki önceki soru"
+                className="p-1.5 rounded hover:bg-[#F0EFEA] disabled:opacity-40 cursor-pointer disabled:cursor-default"><CaretLeft size={16} /></button>
+              <span>Toplu {batchNav.position} / {batchNav.total}</span>
+              <button type="button" disabled={!batchNav.onNext} onClick={batchNav.onNext} title="Toplu üretimdeki sonraki soru"
+                className="p-1.5 rounded hover:bg-[#F0EFEA] disabled:opacity-40 cursor-pointer disabled:cursor-default"><CaretRight size={16} /></button>
+            </span>
+          )}
 
           <div className="h-4 w-px bg-[#E5E4DC]" />
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freshAssetUrl } from '../features/projects/cloudProjectRepository';
 import type { LeaveGuard } from '../layouts/AppLayout';
-import { Stack, Play, Stop, ArrowRight, ImageSquare, MusicNotes, FileText, FileZip, DownloadSimple } from '@phosphor-icons/react';
+import { Stack, Play, Stop, PencilSimple, ImageSquare, MusicNotes, FileText, FileZip, DownloadSimple, Trash } from '@phosphor-icons/react';
 import { FileDrop } from '../components/common/FileDrop';
 import { QUESTION_CATEGORIES, DEFAULT_CATEGORY_ID } from '../config/categories';
 import { STANDARD_VOICE_CONFIG } from '../config/voice';
@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { useConfirm } from '../components/common/ConfirmDialog';
 import { createZip, zipSafeName } from '../services/zip';
 import { readQuestionImage } from '../features/video/lgsTemplate';
+import { batchDraftStore, batchVideoCache, isEmptyDraft, restoredRows } from '../features/batch/batchDraft';
 
 const stageLabels: Record<BatchRowState['stage'], string> = {
   waiting: 'Sırada', creating: 'Oluşturuluyor', voice: 'Ses', markers: 'İşaretler', video: 'MP4',
@@ -38,7 +39,8 @@ export function batchVideoName(collection: string, number: number, title: string
 const readinessTones = { ready: 'text-[#15803D]', check: 'text-[#B45309]', blocked: 'text-red-700' };
 
 
-export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject: (id: string) => void; registerLeaveGuard?: (guard: LeaveGuard | null) => void }) {
+/** `onOpenProject` opens a question in the editor; its Back button returns here with the batch as it was. */
+export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject: (id: string, batchIds: string[]) => void; registerLeaveGuard?: (guard: LeaveGuard | null) => void }) {
   const { loadProjects } = useProjects();
   const { user } = useAuth();
   const confirm = useConfirm();
@@ -54,11 +56,37 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   const [exportVideo, setExportVideo] = useState(true);
   // Finished videos wait here and come as one ZIP at the end, unless the teacher wants each one at once.
   const [asZip, setAsZip] = useState(true);
-  const [videos, setVideos] = useState<Record<number, { name: string; blob: Blob }>>({});
+  const owner = user?.id || 'anon';
+  const [videos, setVideos] = useState<Record<number, { name: string; blob: Blob }>>(() => batchVideoCache.get(owner) || {});
   const [rows, setRows] = useState<Record<number, BatchRowState>>({});
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
   const abort = useRef<AbortController | null>(null);
+  // The work is restored before anything is saved, so an empty first render never wipes it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    let live = true;
+    batchDraftStore.get(owner).then(draft => {
+      if (!live || !draft) return;
+      setImages(draft.images || []); setAudios(draft.audios || []); setSolutions(draft.solutions || ''); setSolutionFile(draft.solutionFile || []);
+      if (draft.category) setCategory(draft.category); setExamName(draft.examName || ''); if (draft.examYear) setExamYear(draft.examYear);
+      setGenerateVoice(!!draft.generateVoice); setExportVideo(draft.exportVideo !== false); setAsZip(draft.asZip !== false);
+      setRows(restoredRows(draft.rows));
+    }).catch(() => undefined).finally(() => { if (live) setRestored(true); });
+    return () => { live = false; };
+  }, [owner]);
+  useEffect(() => { batchVideoCache.set(owner, videos); }, [owner, videos]);
+  const draft = { images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, exportVideo, asZip, rows };
+  const latest = useRef(draft);
+  latest.current = draft;
+  const saveDraft = useRef<() => void>(() => undefined);
+  saveDraft.current = () => { if (restored) void (isEmptyDraft(latest.current) ? batchDraftStore.remove(owner) : batchDraftStore.put(owner, latest.current)).catch(() => undefined); };
+  useEffect(() => {
+    const timer = setTimeout(() => saveDraft.current(), 600);
+    return () => clearTimeout(timer);
+  }, [restored, owner, images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, exportVideo, asZip, rows]);
+  // Leaving the page (or opening a question) saves at once, without waiting for the timer.
+  useEffect(() => () => saveDraft.current(), []);
 
   const plan = useMemo(() => buildBatchPlan(images, solutions, audios), [images, solutions, audios]);
   const runnable = plan.items.filter(i => !i.problems.length);
@@ -173,6 +201,14 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     })().catch(() => toast.error('ZIP dosyası hazırlanamadı.', { description: 'Videoları tablodaki MP4 düğmeleriyle tek tek indirebilirsiniz.' }));
   }
   const videoCount = Object.keys(videos).length;
+  // The editor's "Önceki / Sonraki" go through the questions of this batch in order.
+  const batchIds = plan.items.flatMap(i => rows[i.number]?.projectId ? [rows[i.number].projectId!] : []);
+
+  /** Starts an empty batch; created questions stay in Sorularım. */
+  async function clearAll() {
+    if (!await confirm({ title: 'Toplu üretim temizlensin mi?', message: 'Seçilen dosyalar, çözüm metni ve tablo silinir. Oluşturulan sorular Sorularım listesinde kalır.', confirmLabel: 'Temizle', danger: true })) return;
+    setImages([]); setAudios([]); setSolutions(''); setSolutionFile([]); setRows({}); setVideos({}); setError('');
+  }
 
   const field = 'block w-full border rounded-lg p-2.5 mt-1 text-sm bg-white';
   return <section className="studio-library">
@@ -182,6 +218,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
         ? <button className="studio-secondary" onClick={() => abort.current?.abort()}><Stop size={18} />Durdur</button>
         : <span className="flex flex-wrap gap-2">
             {unfinished.length > 0 && <button className="studio-primary" onClick={() => void start(true)}><Play size={18} />Yarım kalanları tamamla ({unfinished.length})</button>}
+            {!isEmptyDraft(draft) && <button className="studio-secondary" onClick={() => void clearAll()}><Trash size={18} />Temizle</button>}
             <button className={unfinished.length ? 'studio-secondary' : 'studio-primary'} disabled={!runnable.length} onClick={() => void start()}><Play size={18} />{created ? 'Baştan başlat' : 'Başlat'} ({runnable.length} soru)</button>
           </span>}
     </header>
@@ -262,7 +299,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
           </td>
           <td className="p-3"><span className="flex flex-wrap gap-2">
             {videos[item.number] && <button className="studio-secondary" title="Bu videoyu ayrı indir" onClick={() => saveFile(videos[item.number].blob, videos[item.number].name)}><DownloadSimple size={16} />MP4</button>}
-            {row?.projectId && !running && <button className="studio-secondary" onClick={() => onOpenProject(row.projectId!)}>Aç<ArrowRight size={16} /></button>}
+            {row?.projectId && !running && <button className="studio-secondary" title="Soruyu editörde açar; geri dönünce bu liste olduğu gibi durur" onClick={() => onOpenProject(row.projectId!, batchIds)}><PencilSimple size={16} />Düzenle</button>}
           </span></td>
         </tr>;
       })}</tbody>

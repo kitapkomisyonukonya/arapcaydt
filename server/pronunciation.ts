@@ -62,11 +62,14 @@ export function spokenOptionLetters(text: string): string {
 }
 
 /**
- * A question's blank is written many ways ("…", "....", "_____"). The spoken copy writes each as
- * one "…" so the voice sees the gap the prompt describes (and never reads underscores aloud).
+ * A question's blank is written many ways ("…", "....", "_____", "_ _ _", "-----", "( )"). The spoken
+ * copy writes each as one "…" so the voice sees the gap the prompt describes, never reads the
+ * marks aloud, and does not take a dash or empty brackets as a cue to fill the word in.
  */
+const BLANK = String.raw`(?:…|‥|\.{2,}|(?:_[ \t]?){2,}_|-{3,}|[–—]{2,}|\([ \t]*\))`;
+const BLANK_RUN = new RegExp(String.raw`[ \t]*${BLANK}(?:[ \t]*${BLANK})*[ \t]*`, 'g');
 export function spokenBlanks(text: string): string {
-  return text.replace(/[ \t]*(?:…|\.{2,}|_{3,})(?:[ \t]*(?:…|\.{2,}|_{3,}))*[ \t]*/g, (gap, offset: number, whole: string) => {
+  return text.replace(BLANK_RUN, (gap, offset: number, whole: string) => {
     const end = offset + gap.length;
     const before = offset > 0 && whole[offset - 1] !== '\n' ? ' ' : '';
     const after = end < whole.length && whole[end] !== '\n' ? ' ' : '';

@@ -32,8 +32,13 @@ export const OPTION_LETTERS = 'Answer option letters (A, B, C, D, E, also when A
  * ("okula gidecek"). The gap is read as a short pause and the sentence stays incomplete.
  */
 export const BLANKS = 'Question sentences are often incomplete on purpose: a blank (…) stands for a missing word or suffix that the student must find. Read the words on both sides of a blank exactly as written with a short pause at the blank. Never fill a blank, never add a suffix or a word, and never correct the grammar of an incomplete sentence.';
+/**
+ * Grammar questions give wrong options on purpose (distractors); the voice read them corrected
+ * (Sümeyye Hoca, 2026-12-09). A wrong option must be heard as wrong, so nothing is ever corrected.
+ */
+export const WRONG_ON_PURPOSE = 'This is an exam question and its solution: answer options and quoted sentences are often grammatically wrong on purpose, because a wrong option is a distractor the student must spot. Read every word exactly as it is written, also when it looks like a mistake: a wrong ending, a wrong vowel mark, a wrong word form, wrong gender or number agreement, a wrong preposition or a wrong suffix stays exactly as written. Never correct, improve or normalize grammar, spelling or vowel marks, in Arabic or in Turkish.';
 // 3.8 models read naturally on their own; the instructions are fidelity and the written Arabic endings.
-export const STYLE = `Read the text exactly as written. Do not add anything. ${BLANKS} ${ARABIC_ENDINGS} ${OPTION_LETTERS}`;
+export const STYLE = `Read the text exactly as written, letter by letter. Do not add, drop or correct anything. ${WRONG_ON_PURPOSE} ${BLANKS} ${ARABIC_ENDINGS} ${OPTION_LETTERS}`;
 
 /**
  * Older TTS models (3.1) read a director's prompt. No classroom scene: a scene invites the
@@ -43,7 +48,7 @@ function legacyPrompt(text: string) {
   return `# AUDIO PROFILE: Achernar, experienced exam teacher
 
 ### DIRECTOR'S NOTES (never read these notes aloud)
-Fidelity (most important): Speak only the transcript below, word for word, exactly once, from its first word to its last word. Do not add, drop, reorder, repeat, translate, summarize or explain anything. ${BLANKS} No greeting, no introduction, no closing remark, no words of your own.
+Fidelity (most important): Speak only the transcript below, word for word, exactly once, from its first word to its last word. Do not add, drop, reorder, repeat, translate, summarize, correct or explain anything. ${WRONG_ON_PURPOSE} ${BLANKS} No greeting, no introduction, no closing remark, no words of your own.
 Pronunciation: Read Turkish with native Turkish pronunciation and Arabic with native Arabic pronunciation, exactly as written, including Arabic vowel marks and Turkish circumflex letters (â, î, û). ${ARABIC_ENDINGS} ${OPTION_LETTERS} Switch languages without carrying one accent into the other.
 Style: Natural, clear, calm and instructional, like a teacher explaining a solution. Not an announcer.
 Pace: Moderate and steady, with brief natural pauses between reasoning steps.

@@ -164,7 +164,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     tips: [
       'Klavyeyle: **Boşluk** oynatır/durdurur, **← →** önceki/sonraki cümleyi seçer (**Shift** ile seçime ekler), **Enter** seçili yeri dinletir, **Esc** seçimi kaldırır.',
       'Ekranınız küçükse sağ üstteki **Tam ekranda düzenle** ile yalnız soru ve şerit kalır; **Paneli gizle** sağ paneli kapatır.',
-      'Boşluklu cümleleri (“okul … gidecek”) metne yazıldığı gibi yazın. Ses boşlukta kısa bir duraklama yapar, eksik eki ya da kelimeyi kendisi tamamlamaz. Yine de tamamlarsa o cümleyi yeniden seslendirin.',
+      'Boşluklu cümleleri (“okul … gidecek”) metne yazıldığı gibi yazın. Boşluğu …, ...., ____, ----- ya da ( ) ile gösterebilirsiniz. Ses boşlukta kısa bir duraklama yapar, eksik eki ya da kelimeyi kendisi tamamlamaz. Yine de tamamlarsa o cümleyi yeniden seslendirin.',
+      'Şıklardaki bilerek yanlış yazılmış kelimeler (çeldiriciler) yazıldığı gibi okunur; ses gramer hatasını düzeltmez. Yine de düzeltip okursa o cümleyi yeniden seslendirin.',
     ],
   },
   {
@@ -327,8 +328,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       { text: 'Başlatmadan önce tabloya bakın: her satırda seçtiğiniz görselin küçük resmi çözüm metninin yanında durur. Görsel başka bir setten geldiyse (dünkü klasör gibi) burada fark edip doğru dosyaları seçin.' },
       { text: 'Koleksiyon adını ve seçenekleri belirleyip **Başlat**’a basın. Tabloda her sorunun durumu görünür. İşlem bitene kadar sekmeyi açık tutun.' },
       { text: 'Videolar bitince tek bir ZIP dosyası olarak iner. Tekrar indirmek için **Hepsini ZIP olarak indir**, tek bir video için satırdaki **MP4** düğmesini kullanın.' },
+      { text: 'Bir soruyu düzeltmek için satırdaki **Düzenle**’ye basın; soru editörde açılır. Üstteki oklarla toplu üretimdeki önceki ve sonraki soruya geçersiniz. İşiniz bitince sol üstteki **Toplu üretim** düğmesiyle geri dönün; tablo olduğu gibi durur.' },
     ],
-    tips: ['Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.', 'Bir sorunun görseli yanlış çıktıysa soruyu açıp **1 Soru** adımında **Görseli Değiştir** ile doğrusunu yükleyin: ses korunur, işaretler yeni görsele göre yeniden hazırlanır.', '**DKAB LGS Deneme** türünde sorular yeşil LGS şablonuna kendiliğinden yerleşir; deneme numarası koleksiyon adından alınır.'],
+    tips: ['Seçtiğiniz dosyalar, çözüm metni ve tablo bu tarayıcıda saklanır: başka sayfaya geçseniz ya da sayfayı yenileseniz de geri gelir. Yeni bir sete başlamak için **Temizle**’ye basın; oluşturulan sorular Sorularım’da kalır.', 'Yarım kalan sorular olursa **Yarım kalanları tamamla** düğmesiyle kaldıkları yerden devam edebilirsiniz.', 'Bir sorunun görseli yanlış çıktıysa soruyu açıp **1 Soru** adımında **Görseli Değiştir** ile doğrusunu yükleyin: ses korunur, işaretler yeni görsele göre yeniden hazırlanır.', '**DKAB LGS Deneme** türünde sorular yeşil LGS şablonuna kendiliğinden yerleşir; deneme numarası koleksiyon adından alınır.'],
   },
   {
     id: 'konu-anlatimi',

@@ -116,11 +116,27 @@ export const AppLayout: React.FC = () => {
     return () => window.removeEventListener('popstate', onPop);
   }, [navigate, openFromAddress, user?.role]);
 
-  const handleSelectProject = async (id: string) => {
-    if (leaveGuard.current && !leaveGuard.current()) return;
+  // Where the editor's Back button goes: Sorularım, or the batch the question was opened from
+  // (with that batch's questions, for the editor's Önceki / Sonraki).
+  const [editorFrom, setEditorFrom] = useState<{ page: 'questions' | 'batch'; ids: string[] }>({ page: 'questions', ids: [] });
+  const openProject = async (id: string) => {
+    if (leaveGuard.current && !leaveGuard.current()) return false;
     const selected=await selectProject(id);
-    if(!selected)return;
+    if(!selected)return false;
     navigate('editor');
+    return true;
+  };
+  const handleSelectProject = async (id: string) => {
+    if (await openProject(id)) setEditorFrom({ page: 'questions', ids: [] });
+  };
+  const openFromBatch = async (id: string, ids: string[]) => {
+    if (await openProject(id)) setEditorFrom({ page: 'batch', ids });
+  };
+  const batchIndex = editorFrom.page === 'batch' && currentProject ? editorFrom.ids.indexOf(currentProject.id) : -1;
+  const batchNav = batchIndex < 0 ? undefined : {
+    position: batchIndex + 1, total: editorFrom.ids.length,
+    onPrevious: batchIndex > 0 ? () => void openProject(editorFrom.ids[batchIndex - 1]) : undefined,
+    onNext: batchIndex < editorFrom.ids.length - 1 ? () => void openProject(editorFrom.ids[batchIndex + 1]) : undefined,
   };
 
   const handleNewQuestion = () => {
@@ -131,12 +147,14 @@ export const AppLayout: React.FC = () => {
   const handleNextQuestion = async () => {
     if (!currentProject || (leaveGuard.current && !leaveGuard.current())) return;
     await createNewProject(nextQuestionDraft(currentProject));
+    setEditorFrom({ page: 'questions', ids: [] });
     navigate('editor');
   };
 
   const handleConfirmCreate = async (categoryId: string) => {
     if (leaveGuard.current && !leaveGuard.current()) return;
     await createNewProject({ category: categoryId });
+    setEditorFrom({ page: 'questions', ids: [] });
     navigate('editor');
   };
 
@@ -160,7 +178,9 @@ export const AppLayout: React.FC = () => {
         <BrowserSupportBanner />
         <Suspense fallback={<PageLoading />}>
         <QuestionEditorPage key={currentProject?.id}
-          onBack={() => navigate('questions')}
+          onBack={() => navigate(editorFrom.page)}
+          backLabel={editorFrom.page === 'batch' ? 'Toplu üretim' : undefined}
+          batchNav={batchNav}
           onNewQuestion={handleNewQuestion}
           onNextQuestion={() => void handleNextQuestion().catch(e => toast.error(e instanceof Error ? e.message : 'Yeni soru açılamadı.'))}
           registerLeaveGuard={registerLeaveGuard}
@@ -216,7 +236,7 @@ export const AppLayout: React.FC = () => {
             />
           )}
 
-          {currentPage === 'batch' && <BatchPage onOpenProject={id => void handleSelectProject(id)} registerLeaveGuard={registerLeaveGuard} />}
+          {currentPage === 'batch' && <BatchPage onOpenProject={(id, ids) => void openFromBatch(id, ids)} registerLeaveGuard={registerLeaveGuard} />}
           {currentPage === 'lessons' && <LessonsPage registerLeaveGuard={registerLeaveGuard} />}
           {currentPage === 'settings' && <SettingsPage />}
           {currentPage === 'help' && <HelpPage onShowGuide={() => setShowGuide(true)} />}
