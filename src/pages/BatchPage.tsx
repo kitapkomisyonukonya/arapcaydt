@@ -18,7 +18,7 @@ import { readAudioDuration, readDataUrl, saveFile } from '../services/narration/
 import { prepareUploadedNarration } from '../services/narration/uploadedNarration';
 import { localOcrService } from '../services/ocr/localOcrService';
 import { localVideoPipeline } from '../services/pipeline/localVideoPipeline';
-import { database } from '../services/supabase';
+import { database, reportClientError } from '../services/supabase';
 import { localWhisperService } from '../services/whisper/localWhisperService';
 import { toast } from 'sonner';
 import { useConfirm } from '../components/common/ConfirmDialog';
@@ -178,7 +178,11 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     };
     try {
       await runBatch(items, { category, examName: examName.trim(), examYear: examYear.trim(), generateVoice, exportVideo, video: defaults.video }, deps,
-        (number, state) => { outcome[number] = state.stage; setRows(previous => ({ ...previous, [number]: state })); }, abort.current.signal, resume);
+        (number, state) => {
+          // A failed question's reason is kept for the admin panel (the table row is gone once the page closes).
+          if (state.stage === 'failed') reportClientError(state.projectId ?? '', 'toplu', `Soru ${number} (${outcome[number] ?? 'creating'} adımı): ${state.message ?? ''}`);
+          outcome[number] = state.stage; setRows(previous => ({ ...previous, [number]: state }));
+        }, abort.current.signal, resume);
       const done = Object.values(outcome).filter(stage => stage === 'done').length;
       const left = Object.values(outcome).filter(stage => stage === 'failed' || stage === 'stopped').length;
       if (left) toast.warning(`${done} soru hazır, ${left} soru yarım kaldı.`, { description: 'Hata nedenleri tabloda. “Yarım kalanları tamamla” ile kaldıkları yerden devam edebilirsiniz.', duration: 12000 });

@@ -39,7 +39,7 @@ export function database() {
 }
 
 /** A failure in the teacher's browser, kept for the admin panel. Never throws. */
-export function reportClientError(projectId: string, stage: 'isaretler' | 'mp4', error: unknown) {
+export function reportClientError(projectId: string, stage: 'isaretler' | 'mp4' | 'toplu', error: unknown) {
   const message = error instanceof Error ? error.message : String(error || 'bilinmeyen hata');
   if (!supabase) return;
   Promise.resolve(supabase.rpc('record_client_error', { project_id: projectId, stage, message: message.slice(0, 300) }))

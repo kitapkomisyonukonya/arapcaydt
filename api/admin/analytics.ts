@@ -334,7 +334,7 @@ async function readServerErrors(db: any) {
   return error ? null : data || [];
 }
 
-const STAGE_NAMES: Record<string, string> = { isaretler: 'İşaretler', mp4: 'MP4' };
+const STAGE_NAMES: Record<string, string> = { isaretler: 'İşaretler', mp4: 'MP4', toplu: 'Toplu üretim' };
 
 /** Browser failures as admin issues, titled by their question. */
 export function clientErrorIssues(errors: ClientError[], projects: Pick<ProjectRow, 'id' | 'title'>[]): Issue[] {
