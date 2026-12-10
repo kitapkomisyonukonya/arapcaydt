@@ -8,7 +8,16 @@ export function exportDimensions(config: ExportConfig) {
   const short = config.resolution === '720p' ? 720 : 1080;
   return config.aspectRatio === '9:16' ? { width: short, height: long } : { width: long, height: short };
 }
-const yieldToUI = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+/**
+ * Lets the page breathe between batches of frames. A message, not a timer: a hidden tab runs
+ * timers once a second (later once a minute), and Chrome takes back a codec that waits that
+ * long ("Codec reclaimed due to inactivity"), which failed MP4s while Toplu üretim ran behind another tab.
+ */
+const yieldToUI = () => new Promise<void>(resolve => {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+  channel.port2.postMessage(null);
+});
 
 /**
  * MP4 needs strictly increasing timestamps per track. Some platform encoders
@@ -123,14 +132,6 @@ export class BrowserVideoExporter implements IVideoExporter {
       const failed = (error: DOMException) => { encodingError = error; };
       const videoInOrder = monotonicGate(), audioStamp = sequentialStamp();
       let audioMicros = 0;
-      videoEncoder = new VideoEncoder({
-        output: (chunk, metadata) => {
-          if (!videoInOrder(chunk.timestamp)) return;
-          try { muxer.addVideoChunk(chunk, metadata); } catch (error) { encodingError = error as Error; }
-        }, error: failed,
-      });
-      videoEncoder.configure(videoConfig);
-
       if (audioBuffer) {
         const audioConfig: AudioEncoderConfig = {
           codec: 'mp4a.40.2', sampleRate: audioBuffer.sampleRate,
@@ -175,7 +176,17 @@ export class BrowserVideoExporter implements IVideoExporter {
         // Never hand out a video whose narration did not make it in.
         if (audioMicros < audioBuffer.duration * 1_000_000 * .9)
           throw new Error('Ses videoya eklenemedi. Sayfayı yenileyip tekrar deneyin; sürerse güncel Chrome ile deneyin ve “Sorun bildir” ile haber verin.');
+        // Its work is done: an encoder left open sits idle through the frames and Chrome may take it back.
+        audioEncoder.close();
       }
+      // Opened only now, so it never waits idle while the sound is encoded.
+      videoEncoder = new VideoEncoder({
+        output: (chunk, metadata) => {
+          if (!videoInOrder(chunk.timestamp)) return;
+          try { muxer.addVideoChunk(chunk, metadata); } catch (error) { encodingError = error as Error; }
+        }, error: failed,
+      });
+      videoEncoder.configure(videoConfig);
       for (let i = 0; i < totalFrames; i++) {
         check();
         canvasRenderer(ctx, i / fps);

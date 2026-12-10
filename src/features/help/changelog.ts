@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-10',
+    date: '10 Aralık 2026',
+    title: 'Arka planda MP4',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Toplu üretim sürerken başka bir sekmeye geçince MP4 adımı “Codec reclaimed due to inactivity” hatasıyla yarım kalıyordu. Artık sekme arkada kalsa da videolar hazırlanıyor.', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-09',
     date: '9 Aralık 2026',
     title: 'Toplu üretim kaybolmuyor',

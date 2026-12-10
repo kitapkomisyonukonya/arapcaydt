@@ -326,7 +326,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { text: 'Sol menüden **Toplu Üretim**’i açın. **Soru görselleri** kutusuna tüm görselleri bırakın; dosya adlarında soru numarası olmalı (soru_3.png, S3.jpg, 3.png gibi).', image: 'toplu-uretim', alt: 'Toplu üretim sayfası' },
       { text: 'Sağdaki **Çözüm metinleri** kutusuna bütün çözümleri yazın. Her soru kendi satırında “Soru 3” gibi bir başlıkla başlamalıdır; bu başlık yalnız soruyu ayırır, seslendirmede okunmaz. Başlığın altındaki ilk cümle Türkçe olsun. İsterseniz MP3 dosyalarını da ekleyin; adındaki numara o soruya eşleşir.' },
       { text: 'Başlatmadan önce tabloya bakın: her satırda seçtiğiniz görselin küçük resmi çözüm metninin yanında durur. Görsel başka bir setten geldiyse (dünkü klasör gibi) burada fark edip doğru dosyaları seçin.' },
-      { text: 'Koleksiyon adını ve seçenekleri belirleyip **Başlat**’a basın. Tabloda her sorunun durumu görünür. İşlem bitene kadar sekmeyi açık tutun.' },
+      { text: 'Koleksiyon adını ve seçenekleri belirleyip **Başlat**’a basın. Tabloda her sorunun durumu görünür. İşlem bitene kadar sekmeyi açık tutun; başka bir sekmeye geçebilirsiniz, iş arkada sürer.' },
       { text: 'Videolar bitince tek bir ZIP dosyası olarak iner. Tekrar indirmek için **Hepsini ZIP olarak indir**, tek bir video için satırdaki **MP4** düğmesini kullanın.' },
       { text: 'Bir soruyu düzeltmek için satırdaki **Düzenle**’ye basın; soru editörde açılır. Üstteki oklarla toplu üretimdeki önceki ve sonraki soruya geçersiniz. İşiniz bitince sol üstteki **Toplu üretim** düğmesiyle geri dönün; tablo olduğu gibi durur.' },
     ],
