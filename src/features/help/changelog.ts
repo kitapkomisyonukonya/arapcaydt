@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-13',
+    date: '13 Aralık 2026',
+    title: 'Videolar sizi bekliyor',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: '**Bitince videoları tek ZIP dosyası olarak kendiliğinden indir** kutusu işaretli değilse artık hiçbir video kendiliğinden inmiyor. Videolar sayfada bekliyor; kontrol ettikten sonra **Hepsini ZIP olarak indir** ile indirebilirsiniz.', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-10',
     date: '10 Aralık 2026',
     title: 'Arka planda MP4',

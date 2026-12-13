@@ -12,7 +12,7 @@ import { useProjects } from '../features/projects/ProjectContext';
 import { CollectionInput } from '../features/projects/CollectionInput';
 import { useAuth } from '../features/auth/AuthContext';
 import { newProjectDefaults } from '../features/settings/preferences';
-import { exportProjectVideo, videoFileName } from '../features/video/exportProjectVideo';
+import { exportProjectVideo } from '../features/video/exportProjectVideo';
 import { askLowerWith, narrationService } from '../services/narration/narrationService';
 import { readAudioDuration, readDataUrl, saveFile } from '../services/narration/browserMedia';
 import { prepareUploadedNarration } from '../services/narration/uploadedNarration';
@@ -54,7 +54,8 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   const [examYear, setExamYear] = useState(defaults.examYear || `${new Date().getFullYear()} YDT`);
   const [generateVoice, setGenerateVoice] = useState(false);
   const [exportVideo, setExportVideo] = useState(true);
-  // Finished videos wait here and come as one ZIP at the end, unless the teacher wants each one at once.
+  // Finished videos wait here; they come as one ZIP at the end only if the teacher asks. Otherwise nothing is
+  // downloaded until the teacher has checked the questions and presses "Hepsini ZIP olarak indir" (or a row's MP4).
   const [asZip, setAsZip] = useState(true);
   const owner = user?.id || 'anon';
   const [videos, setVideos] = useState<Record<number, { name: string; blob: Blob }>>(() => batchVideoCache.get(owner) || {});
@@ -167,7 +168,6 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
         const name = batchVideoName(p.examName || examName, p.questionNumber, p.title);
         finished[p.questionNumber] = { name, blob };
         setVideos(previous => ({ ...previous, [p.questionNumber]: { name, blob } }));
-        if (!zipMode) saveFile(blob, videoFileName(p));
       },
       recordExport: async p => {
         await projectRepository.save({ ...p, completedAt: new Date().toISOString() }).catch(() => undefined);
@@ -186,7 +186,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       const done = Object.values(outcome).filter(stage => stage === 'done').length;
       const left = Object.values(outcome).filter(stage => stage === 'failed' || stage === 'stopped').length;
       if (left) toast.warning(`${done} soru hazır, ${left} soru yarım kaldı.`, { description: 'Hata nedenleri tabloda. “Yarım kalanları tamamla” ile kaldıkları yerden devam edebilirsiniz.', duration: 12000 });
-      else if (done) toast.success(`${done} soru hazır.`, { description: exportVideo ? (zipMode ? 'Videolar tek ZIP dosyası olarak indiriliyor.' : 'MP4 dosyaları indirildi.') : 'Sorular listenizde.' });
+      else if (done) toast.success(`${done} soru hazır.`, { description: exportVideo ? (zipMode ? 'Videolar tek ZIP dosyası olarak indiriliyor.' : 'Videolar bu sayfada bekliyor. Kontrol ettikten sonra “Hepsini ZIP olarak indir” ile indirebilirsiniz.') : 'Sorular listenizde.' });
       if (zipMode && Object.keys(finished).length) downloadZip(finished);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Toplu üretim tamamlanamadı.');
@@ -256,8 +256,8 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
         </label>
         {exportVideo && <label className="flex items-start gap-2 text-sm ml-6">
           <input type="checkbox" className="mt-1" checked={asZip} disabled={running} onChange={e => setAsZip(e.target.checked)} />
-          <span>Videoları sonunda tek ZIP dosyası olarak indir
-            <span className="block text-xs text-[#787670]">Kapalıysa her video hazır olunca ayrı indirilir (tarayıcı birden çok indirmeye izin isteyebilir).</span></span>
+          <span>Bitince videoları tek ZIP dosyası olarak kendiliğinden indir
+            <span className="block text-xs text-[#787670]">Kapalıysa hiçbir şey inmez. Videolar bu sayfada bekler; kontrol ettikten sonra “Hepsini ZIP olarak indir” ya da satırdaki MP4 düğmesiyle indirirsiniz.</span></span>
         </label>}
       </div>
       <div className="space-y-3">
