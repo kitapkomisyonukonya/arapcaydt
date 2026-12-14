@@ -26,10 +26,10 @@ interface PassageToken { norm: string; from: number; to: number }
  * Arabic words with no Turkish word between them (sentence numbers like "II." do not count). A passage may share its line with Turkish
  * ("Önce paragrafı okuyalım. اِسْتَخْرَجَ …").
  */
-export function findPassages(solutionText: string): PassageToken[][] {
+export function findPassages(solutionText: string, minWords = PASSAGE_MIN_WORDS): PassageToken[][] {
   const passages: PassageToken[][] = [];
   let run: PassageToken[] = [];
-  const close = () => { if (run.length >= PASSAGE_MIN_WORDS) passages.push(run); run = []; };
+  const close = () => { if (run.length >= minWords) passages.push(run); run = []; };
   for (const m of solutionText.matchAll(/\S+/g)) {
     const word = m[0];
     // Numbered sentences ("I. …", "(II) …", "3. …") are one passage read sentence by sentence.

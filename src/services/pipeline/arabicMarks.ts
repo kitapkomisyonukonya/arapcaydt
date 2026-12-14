@@ -1,7 +1,7 @@
 import type { AnnotationRegion } from '../../types';
 import type { OCRWord } from '../ocr/ocrTypes';
 import { extractArabicPhrases, findBestArabicMatches, groupOcrWordsIntoLines, normalizeArabic, type ArabicMatchResult } from '../ocr/arabicMatcher';
-import { findPassageMatches, findTolerantly, withPassageReferences, withTolerantPhrases, type PassageMatch } from '../ocr/passageMatcher';
+import { findPassageMatches, findPassages, findTolerantly, withPassageReferences, withTolerantPhrases, wordLikeness, type PassageMatch } from '../ocr/passageMatcher';
 
 /** The words whose middle is outside every given box (the question text without its options). */
 export function wordsOutside(words: OCRWord[], boxes: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>[]): OCRWord[] {
@@ -122,13 +122,72 @@ export function optionLineMarks(text: string, words: OCRWord[], options: Annotat
 }
 
 /**
+ * The question's own Arabic sentence, read first ("Soruya bakalım" and the sentence): underlined line
+ * by line across the question's Arabic text. With harakat the reader garbles most of its words, so
+ * the word search finds only pieces of it (or nothing), and the voice's word timings often skip
+ * Arabic, so a piece found by its words alone gets no time. The sentence is the question's Arabic
+ * text itself: its printed lines are drawn whole once a word of it is found on them, each while its
+ * share of the sentence is read.
+ */
+export function stemSentenceLines(text: string, root: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'> | undefined,
+  words: OCRWord[], arabicStemWords: OCRWord[] = [], options: Pick<AnnotationRegion, 'y'>[] = []): PassageMatch[] {
+  // The sentence stands above the options; without them (four at least) the question's text cannot
+  // be told from the solution panel beside them.
+  if (!root || options.length < 4) return [];
+  const optionsTop = Math.min(...options.map(o => o.y));
+  const sentence = findPassages(text, 3)[0];
+  if (!sentence || /[\u0621-\u064A]/.test(text.slice(0, sentence[0].from)) || optionReadAt(text, sentence[0].from)) return [];
+  const inside = (w: OCRWord) => w.x + w.width / 2 >= root.x && w.x + w.width / 2 <= root.x + root.width
+    && w.y + w.height / 2 >= root.y && w.y + w.height / 2 <= root.y + root.height;
+  const own = words.filter(inside);
+  const heard = sentence.map(t => t.norm).filter(n => n.length >= 3);
+  const alike = (w: OCRWord) => normalizeArabic(w.text).split(' ').some(n => n.length >= 3 && heard.some(h => wordLikeness(h, n) >= .75));
+  const box = (row: OCRWord[]) => {
+    const x = Math.max(0, Math.min(...row.map(w => w.x)) - .005), y = Math.max(0, Math.min(...row.map(w => w.y)) - .004);
+    const right = Math.min(1, Math.max(...row.map(w => w.x + w.width)) + .005), bottom = Math.min(1, Math.max(...row.map(w => w.y + w.height)) + .004);
+    return { row, x, y, width: right - x, height: bottom - y };
+  };
+  // Dots and harakat read apart start rows of their own: inside a printed line they are that line.
+  const rows = groupOcrWordsIntoLines(own).map(box).sort((a, b) => a.y - b.y).reduce<ReturnType<typeof box>[]>((all, b) => {
+    const last = all[all.length - 1];
+    if (last && b.y + b.height / 2 < last.y + last.height) all[all.length - 1] = box([...last.row, ...b.row]); else all.push(b);
+    return all;
+  }, []).filter(r => r.y + r.height / 2 < optionsTop);
+  // A row is the sentence's when a word of it is read there (on the page or in the stem's Arabic reading).
+  const found = rows.map(r => r.row.some(alike) || arabicStemWords.some(w => alike(w)
+    && w.y + w.height / 2 > r.y && w.y + w.height / 2 < r.y + r.height));
+  const first = found.indexOf(true);
+  if (first < 0) return [];
+  // Its lines follow one another: a gap wider than a line ends it.
+  let last = first;
+  for (let k = first + 1; k < rows.length && rows[k].y - rows[k - 1].y - rows[k - 1].height < rows[k - 1].height * 1.2; k++) if (found[k]) last = k;
+  // The sentence's last word alone on the line under it (wrapped): the root's last, short line.
+  const end = last === rows.length - 2 && rows[last + 1].width < rows[last].width * .5 ? last + 1 : last;
+  const lines = rows.slice(first, end + 1);
+  if (lines.length > sentence.length) return [];
+  const total = lines.reduce((n, b) => n + b.width, 0);
+  let used = 0, start = 0;
+  return lines.map((line, k) => {
+    used += line.width;
+    const stop = k === lines.length - 1 ? sentence.length : Math.max(start + 1, Math.min(sentence.length - (lines.length - 1 - k), Math.round(sentence.length * used / total)));
+    const sourceStart = sentence[start].from, sourceEnd = sentence[stop - 1].to;
+    start = stop;
+    const content = text.slice(sourceStart, sourceEnd);
+    return { phrase: content, matchedWords: line.row, sourceStart, sourceEnd, passageEnd: sentence[sentence.length - 1].to, region: {
+      id: `arabic-stem-line-${k + 1}`, label: `Soru cümlesi${lines.length > 1 ? `, ${k + 1}. satır` : ''}`, type: 'phrase',
+      x: line.x, y: line.y, width: line.width, height: line.height, content,
+    } };
+  });
+}
+
+/**
  * Where the solution's Arabic is underlined on the question. A passage read in full is found as a
  * whole (one underline per printed line); the shorter phrases are looked for without it, and a
  * later mention of its words points into it. A long option read aloud is underlined in the option.
  * Removed marks stay removed, except passage lines.
  */
 export function planArabicMarks(solutionText: string, stemWords: OCRWord[], arabicStemWords?: OCRWord[], suppressed: ReadonlySet<string> = new Set(),
-  options: AnnotationRegion[] = [], words: OCRWord[] = []) {
+  options: AnnotationRegion[] = [], words: OCRWord[] = [], root?: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>) {
   // An option's own sentence read under its letter ("A) لَمْ يَتَّفِقِ …") that shares most of its words
   // with the question's passage is found again on the passage's lines; it is the option's, not a second
   // reading of the passage (optionLineMarks underlines it in the option), and its words are not looked
@@ -139,7 +198,12 @@ export function planArabicMarks(solutionText: string, stemWords: OCRWord[], arab
   const passageWords = new Set(found.filter(m => !optionsOwn(m)).flatMap(m => m.matchedWords));
   const onPassage = new Set(found.filter(m => optionsOwn(m) && m.matchedWords.some(w => passageWords.has(w))).map(m => m.passageEnd));
   const passageMatches = found.filter(m => !onPassage.has(m.passageEnd));
+  // Without a passage, the question's own sentence read first is drawn like one: line by line, and
+  // its words are not looked for again inside it.
+  const stem = found.length ? [] : stemSentenceLines(solutionText, root, stemWords, arabicStemWords, options).filter(m => !suppressed.has(m.region.id));
+  passageMatches.push(...stem);
   const passageRanges = [...new Set(found.map(m => m.passageEnd))].map(end => [startOf(end), end] as const);
+  if (stem.length) passageRanges.push([stem[0].sourceStart, stem[0].passageEnd]);
   const withoutPassages = passageRanges.reduce((text, [from, to]) => text.slice(0, from) + ' '.repeat(to - from) + text.slice(to), solutionText);
   const lines = new Set<object>(passageMatches);
   const arabicMatches = [

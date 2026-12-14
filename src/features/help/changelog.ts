@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-14',
+    date: '14 Aralık 2026',
+    title: 'Soru cümlesinin altı çiziliyor',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Çözüm sorudaki Arapça cümleyi okuyarak başlıyorsa, harekeli cümlenin altı artık kendiliğinden çiziliyor. Önceden çoğu zaman hiç çizilmiyor ya da yalnız bir parçası çiziliyordu; elle çizmeniz gerekmiyor.', help: 'isaretler' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-13',
     date: '13 Aralık 2026',
     title: 'Videolar sizi bekliyor',

@@ -146,7 +146,8 @@ export class LocalVideoPipeline {
 
     const options = finalRegions.filter(r => r.type.startsWith('option'));
     const stemWords = wordsOutside(ocrResult.words, options);
-    const { passageMatches, arabicMatches } = planArabicMarks(solutionText, stemWords, ocrResult.arabicStemWords, suppressed, options, ocrResult.words);
+    const { passageMatches, arabicMatches } = planArabicMarks(solutionText, stemWords, ocrResult.arabicStemWords, suppressed, options, ocrResult.words,
+      layout.regions.find(r => r.id === 'question-root'));
     const passages = findPassages(solutionText);
     // A long Arabic sentence read as an option is underlined in the option: it is not a passage to find.
     const readInOption = (p: typeof passages[number]) => arabicMatches.some(m => m.region.id.startsWith('option-')
