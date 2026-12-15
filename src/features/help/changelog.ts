@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-15',
+    date: '15 Aralık 2026',
+    title: 'Düzenlediğiniz hâliyle iner',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Toplu üretimden sonra **Düzenle** ile değiştirdiğiniz bir sorunun videosu, **Hepsini ZIP olarak indir** ya da **MP4** düğmesiyle artık son hâliyle iniyor. Önceden bu sayfada bekleyen ilk video, yani düzeltmelerinizden önceki işaretler iniyordu. Değişikliklerinizin hepsi kayıtlıydı; daha önce indirdiğiniz videoları yeniden indirmeniz yeterli (toplu üretim sayfasından ya da soruyu **Sorularım**’dan açıp **İndir** adımından).', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-14',
     date: '14 Aralık 2026',
     title: 'Soru cümlesinin altı çiziliyor',

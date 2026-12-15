@@ -24,7 +24,7 @@ import { toast } from 'sonner';
 import { useConfirm } from '../components/common/ConfirmDialog';
 import { createZip, zipSafeName } from '../services/zip';
 import { readQuestionImage } from '../features/video/lgsTemplate';
-import { batchDraftStore, batchVideoCache, isEmptyDraft, restoredRows } from '../features/batch/batchDraft';
+import { batchDraftStore, batchVideoCache, isEmptyDraft, refreshEditedVideos, restoredRows, videoSource, type BatchVideo } from '../features/batch/batchDraft';
 
 const stageLabels: Record<BatchRowState['stage'], string> = {
   waiting: 'Sırada', creating: 'Oluşturuluyor', voice: 'Ses', markers: 'İşaretler', video: 'MP4',
@@ -58,7 +58,8 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   // downloaded until the teacher has checked the questions and presses "Hepsini ZIP olarak indir" (or a row's MP4).
   const [asZip, setAsZip] = useState(true);
   const owner = user?.id || 'anon';
-  const [videos, setVideos] = useState<Record<number, { name: string; blob: Blob }>>(() => batchVideoCache.get(owner) || {});
+  const [videos, setVideos] = useState<Record<number, BatchVideo>>(() => batchVideoCache.get(owner) || {});
+  const [preparing, setPreparing] = useState(false);
   const [rows, setRows] = useState<Record<number, BatchRowState>>({});
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
@@ -140,7 +141,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       : Object.fromEntries(plan.items.map(i => [i.number, { stage: 'waiting' as const }])));
     const outcome: Record<number, BatchRowState['stage']> = {};
     if (!onlyUnfinished) setVideos({});
-    const finished: Record<number, { name: string; blob: Blob }> = {};
+    const finished: Record<number, BatchVideo> = {};
     const zipMode = asZip;
     // Asked once for the whole batch, not for every question.
     let lowerAnswer: Promise<boolean> | null = null;
@@ -166,8 +167,9 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       exportVideo: (p, onPercent, signal) => exportProjectVideo(p, onPercent, signal),
       download: (blob, p) => {
         const name = batchVideoName(p.examName || examName, p.questionNumber, p.title);
-        finished[p.questionNumber] = { name, blob };
-        setVideos(previous => ({ ...previous, [p.questionNumber]: { name, blob } }));
+        const video = { name, blob, projectId: p.id, source: videoSource(p) };
+        finished[p.questionNumber] = video;
+        setVideos(previous => ({ ...previous, [p.questionNumber]: video }));
       },
       recordExport: async p => {
         await projectRepository.save({ ...p, completedAt: new Date().toISOString() }).catch(() => undefined);
@@ -196,13 +198,46 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     }
   };
 
+  /**
+   * The waiting videos as their questions are saved now: a question edited after the batch (marks, voice)
+   * is drawn again first, so a download never carries the marks the batch made before the teacher's changes.
+   */
+  async function currentVideos(list: Record<number, BatchVideo>): Promise<Record<number, BatchVideo>> {
+    const notice = toast.loading('Videolar soruların son hâliyle karşılaştırılıyor…');
+    try {
+      const { videos: current, redrawn } = await refreshEditedVideos(list, {
+        load: id => projectRepository.getById(id),
+        render: (project, number) => exportProjectVideo(project, percent =>
+          toast.loading(`Soru ${number} düzenlenmiş; videosu son hâliyle yeniden hazırlanıyor… %${percent}`, { id: notice })),
+      });
+      if (redrawn.length) setVideos(previous => ({ ...previous, ...Object.fromEntries(redrawn.map(n => [n, current[n]])) }));
+      toast.dismiss(notice);
+      return current;
+    } catch (e) {
+      toast.dismiss(notice);
+      throw e;
+    }
+  }
+
   /** All finished videos as one ZIP, named by collection and question number. */
-  function downloadZip(list: Record<number, { name: string; blob: Blob }> = videos) {
+  function downloadZip(list: Record<number, BatchVideo> = videos) {
+    setPreparing(true);
     void (async () => {
-      const entries = await Promise.all(Object.values(list).map(async v => ({ name: v.name, data: new Uint8Array(await v.blob.arrayBuffer()) })));
+      const current = await currentVideos(list);
+      const entries = await Promise.all(Object.values(current).map(async v => ({ name: v.name, data: new Uint8Array(await v.blob.arrayBuffer()) })));
       entries.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
       saveFile(createZip(entries), `${zipSafeName(examName.trim() || 'Toplu üretim')} – videolar.zip`);
-    })().catch(() => toast.error('ZIP dosyası hazırlanamadı.', { description: 'Videoları tablodaki MP4 düğmeleriyle tek tek indirebilirsiniz.' }));
+    })().catch(() => toast.error('ZIP dosyası hazırlanamadı.', { description: 'İnternet bağlantınızı kontrol edip yeniden deneyin.' }))
+      .finally(() => setPreparing(false));
+  }
+
+  /** One row's MP4, drawn again first if the question was edited after the batch. */
+  function downloadOne(number: number) {
+    setPreparing(true);
+    currentVideos({ [number]: videos[number] })
+      .then(current => saveFile(current[number].blob, current[number].name))
+      .catch(() => toast.error('Video hazırlanamadı.', { description: 'İnternet bağlantınızı kontrol edip yeniden deneyin.' }))
+      .finally(() => setPreparing(false));
   }
   const videoCount = Object.keys(videos).length;
   // The editor's "Önceki / Sonraki" go through the questions of this batch in order.
@@ -275,7 +310,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     {videoCount > 0 && !running && <div className="mt-4 flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#F4EDEB] border border-[#E5D5D2]">
       <FileZip size={24} className="text-[#8B1E2D]" />
       <span className="mr-auto text-base font-semibold">{videoCount} video hazır.</span>
-      <button className="studio-primary" onClick={() => downloadZip()}><DownloadSimple size={18} />Hepsini ZIP olarak indir</button>
+      <button className="studio-primary" disabled={preparing} onClick={() => downloadZip()}><DownloadSimple size={18} />Hepsini ZIP olarak indir</button>
     </div>}
     {plan.unmatched.length > 0 && <p className="text-xs text-[#B45309] mt-4">Eşleşmeyen dosyalar: {plan.unmatched.join(' · ')}</p>}
     <p className="library-count" role="status">{plan.items.length ? `${plan.items.length} soru bulundu · ${runnable.length} tanesi hazırlanabilir` : 'Dosyaları seçip çözüm metnini ekleyin.'}</p>
@@ -302,7 +337,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
             </>}
           </td>
           <td className="p-3"><span className="flex flex-wrap gap-2">
-            {videos[item.number] && <button className="studio-secondary" title="Bu videoyu ayrı indir" onClick={() => saveFile(videos[item.number].blob, videos[item.number].name)}><DownloadSimple size={16} />MP4</button>}
+            {videos[item.number] && <button className="studio-secondary" title="Bu videoyu ayrı indir" disabled={preparing} onClick={() => downloadOne(item.number)}><DownloadSimple size={16} />MP4</button>}
             {row?.projectId && !running && <button className="studio-secondary" title="Soruyu editörde açar; geri dönünce bu liste olduğu gibi durur" onClick={() => onOpenProject(row.projectId!, batchIds)}><PencilSimple size={16} />Düzenle</button>}
           </span></td>
         </tr>;

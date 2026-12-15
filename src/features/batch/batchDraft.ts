@@ -1,4 +1,6 @@
 import type { BatchRowState } from './batchRunner';
+import type { QuestionProject } from '../../types';
+import { signedLinkPath } from '../projects/projectSummary';
 
 /**
  * The batch page's work (chosen files, solution text, settings and each row's state) is kept in the
@@ -57,8 +59,49 @@ export const batchDraftStore = {
   remove: (owner: string) => transaction('readwrite', s => s.delete(owner)),
 };
 
+/** A finished MP4 of the batch, with the question it shows and what it was drawn from. */
+export interface BatchVideo { name: string; blob: Blob; projectId?: string; source?: string }
+
 /**
  * Finished MP4s of this visit stay in memory while the teacher edits a question and comes back
- * (they are already downloaded; they are not written to the browser's storage).
+ * (they are not written to the browser's storage).
  */
-export const batchVideoCache = new Map<string, Record<number, { name: string; blob: Blob }>>();
+export const batchVideoCache = new Map<string, Record<number, BatchVideo>>();
+
+/** Everything an MP4 is drawn from: picture, voice and the marks/settings. Any edit changes it. */
+export function videoSource(project: QuestionProject): string {
+  const narration = project.narrationSource || project.audioNarration;
+  // Stored files are compared by their path: their signed links change on every load.
+  const file = (url = '') => signedLinkPath(url) ?? url;
+  return stableJson([file(project.imageUrl), file(narration?.audioUrl), narration?.duration || 0, project.videoConfig]);
+}
+
+/** JSON with object keys sorted, so the same settings read back from the database give the same text. */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k, (v as Record<string, unknown>)[k]]))
+    : v);
+}
+
+/**
+ * Before a download, each waiting MP4 is checked against its question as saved now. A question the
+ * teacher edited after the batch (marks, voice, picture) is drawn again, so the file never shows the old marks.
+ */
+export async function refreshEditedVideos(
+  list: Record<number, BatchVideo>,
+  deps: { load(id: string): Promise<QuestionProject | null>; render(project: QuestionProject, number: number): Promise<Blob> },
+): Promise<{ videos: Record<number, BatchVideo>; redrawn: number[] }> {
+  const videos = { ...list };
+  const redrawn: number[] = [];
+  for (const [key, video] of Object.entries(list).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    if (!video.projectId) continue;
+    const project = await deps.load(video.projectId);
+    if (!project) continue;
+    const source = videoSource(project);
+    if (source === video.source) continue;
+    const number = Number(key);
+    videos[number] = { ...video, blob: await deps.render(project, number), source };
+    redrawn.push(number);
+  }
+  return { videos, redrawn };
+}
