@@ -62,9 +62,11 @@ async function resolveAsset(value: any): Promise<string> {
   if(typeof value.assetPath!=='string') throw new Error('Dosya kaydı okunamadı.');
   const recent=signedAt.get(value.assetPath);
   if(recent && Date.now()-recent.at<REUSE_MS) return recent.url;
-  const {data,error}=await bucket().createSignedUrl(value.assetPath,SIGNED_SECONDS);
-  const url=data?.signedUrl || (await serverLinks([value.assetPath])).get(value.assetPath);
-  if(!url) throw error || new Error('Dosya bağlantısı alınamadı.');
+  const {data}=await bucket().createSignedUrl(value.assetPath,SIGNED_SECONDS);
+  // Files in R2 are not in Supabase ("Object not found"): the server signs them, and when it
+  // cannot be reached that is the reason given, not Supabase's.
+  const url=data?.signedUrl || ((await assetCall({action:'sign',paths:[value.assetPath]})).links?.[value.assetPath] as string|undefined);
+  if(!url) throw new Error('Dosya bağlantısı alınamadı.');
   resolvedPaths.set(url,value.assetPath);
   signedAt.set(value.assetPath,{url,at:Date.now()});
   return url;
