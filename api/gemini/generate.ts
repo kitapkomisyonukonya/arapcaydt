@@ -150,6 +150,14 @@ export function neededMs(characters: number): number {
 }
 
 /**
+ * A voice far shorter than its text was cut off by Google (a 465-character solution came back as
+ * 1 second, İshak Hoca 2026-12-15). Nobody reads 40 letters a second: such a voice is not kept.
+ */
+export function cutShortVoice(seconds: number, letters: number): boolean {
+  return letters >= 40 && seconds < letters / 40;
+}
+
+/**
  * Google answered but would not voice this text: a filter on the text itself (finish reason
  * OTHER, SAFETY, PROHIBITED_CONTENT… or a blocked prompt), not a busy or used-up model. The same
  * text gets the same answer on another key, and each refusal still counts against the day's allowance.
@@ -285,6 +293,11 @@ async function handler(req: ApiRequest, res: ApiResponse) {
         let wav = Buffer.from(audioPart.inlineData.data, 'base64');
         if (wav.toString('ascii', 0, 4) !== 'RIFF') wav = pcmToWav(wav, sampleRateFromMime(upstreamMime));
         const duration = wavDurationSeconds(wav);
+        const letters = spoken.replace(/[\u064B-\u065F\u0670\u0640\s]/g, '').length;
+        if (cutShortVoice(duration, letters)) {
+          attempts.push({ model, status: 502, detail: `Gemini sesi yarım döndü (${duration.toFixed(1)} sn, ${letters} harf).`, keySource: lane.source });
+          continue;
+        }
         const audio = await storedNarrationAudio(wav);
         let stored: { path: string; signedUrl: string } | null = null;
         let storeNote = '';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_REQUEST_CHARS, missingAudioReason, neededMs } from '../api/gemini/generate';
+import { MAX_REQUEST_CHARS, cutShortVoice, missingAudioReason, neededMs } from '../api/gemini/generate';
 import { PART_CHARS } from '../src/services/narration/narrationParts';
 
 test('a part always fits the time budget; a 5,000-character text leaves no room for a second model', () => {
@@ -65,4 +65,12 @@ test('"Sonraki modele geç" is asked once per Google day, then voices go on with
   } finally {
     delete (globalThis as any).localStorage;
   }
+});
+
+test('a voice cut off far before the end of its text is not kept; short sentences and slow reading are', () => {
+  assert.equal(cutShortVoice(1.04, 380), true, 'a whole solution in one second');
+  assert.equal(cutShortVoice(3.84, 560), true);
+  assert.equal(cutShortVoice(54.4, 380), false);
+  assert.equal(cutShortVoice(0.6, 12), false, 'a re-voiced short sentence');
+  assert.equal(cutShortVoice(12, 380), false, 'fast but whole');
 });

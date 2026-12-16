@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-16',
+    date: '16 Aralık 2026',
+    title: 'Yarım ses kaydedilmiyor',
+    groups: [
+      {
+        title: 'Seslendirme',
+        items: [
+          { text: 'Google bazen uzun bir çözümün sesini bir iki saniyede kesip gönderiyordu; bu yarım ses soruya kaydediliyor, işaretler de o bir iki saniyeye sıkışıyordu. Artık böyle bir ses kaydedilmiyor: stüdyo öbür anahtarla ya da modelle yeniden deniyor, olmazsa “Google’dan cevap gelmedi” yazıyor. Daha önce sesi bir iki saniye çıkan soruyu yeniden seslendirmeniz yeterli.', help: 'seslendirme' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-15',
     date: '15 Aralık 2026',
     title: 'Düzenlediğiniz hâliyle iner',
