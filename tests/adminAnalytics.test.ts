@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clientErrorIssues, isCompleted, summarizeWeek, summarizeProjects, CURRENT_PIPELINE_VERSION, type ProjectRow } from '../api/admin/analytics';
+import { clientErrorIssues, isCompleted, readAllProjects, summarizeWeek, summarizeProjects, CURRENT_PIPELINE_VERSION, type ProjectRow } from '../api/admin/analytics';
 import { CURRENT_PIPELINE_VERSION as EDITOR_VERSION } from '../src/features/question-editor/readiness';
 
 const options = ['option-a', 'option-b', 'option-c', 'option-d', 'option-e'];
@@ -162,4 +162,23 @@ test('mark accuracy counts finished questions the teacher did not have to fix, a
   ]);
   assert.deepEqual({ ...s.marks, byCategory: undefined }, { finished: 4, untouched: 1, moved: 1, added: 1, removed: 1, retimed: 1, byCategory: undefined });
   assert.deepEqual(s.marks.byCategory, { nahiv: { finished: 2, untouched: 1 }, paragraf: { finished: 2, untouched: 0 } });
+});
+
+test('projects are read by id in small batches; the JSON is never scanned to pick questions from lessons', async () => {
+  const rows = Array.from({ length: 1234 }, (_, i) => ({ id: `p${i}`, updated_at: `2026-12-${String(1 + (i % 28)).padStart(2, '0')}T00:00:${String(i % 60).padStart(2, '0')}Z`, kind: i % 10 === 0 ? 'lesson' : null }));
+  const calls: string[] = [];
+  const db = { from: () => ({ select: (fields: string) => ({
+    order: () => ({ range: async (from: number, to: number) => { calls.push(`ids ${from}`); return { data: rows.slice(from, to + 1).map(r => ({ id: r.id })), error: null }; } }),
+    in: async (_: string, ids: string[]) => {
+      assert.ok(ids.length <= 100);
+      assert.match(fields, /kind:data->>kind/);
+      calls.push('batch');
+      return { data: rows.filter(r => ids.includes(r.id)).map(r => ({ ...r, regions: [{ id: 'r1' }], actions: [], suppressed: [] })), error: null };
+    },
+  }) }) };
+  const projects = await readAllProjects(db);
+  assert.equal(projects.length, 1234 - 124, 'lessons left out');
+  assert.equal(calls.filter(c => c === 'batch').length, 13);
+  assert.deepEqual(projects[0].regionIds, ['r1']);
+  assert.ok(projects.every((p, i) => i === 0 || projects[i - 1].updated_at >= p.updated_at), 'newest first');
 });

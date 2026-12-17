@@ -372,20 +372,38 @@ async function readLessons(db: any): Promise<LessonStat[] | null> {
   return lessonStats(rows);
 }
 
-async function readAllProjects(db: any): Promise<ProjectRow[]> {
-  const all: ProjectRow[] = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await db.from('projects').select(SELECT).is('data->>kind', null).order('updated_at', { ascending: false }).range(from, from + pageSize - 1);
+/**
+ * Questions are told apart from lessons by a field inside `data`: filtering on it made Postgres
+ * unpack every project's JSON for each page, and the panel hit the statement timeout
+ * (2026-12-17). Ids come first (no JSON read), then the fields are read by id in small batches,
+ * each a fixed amount of work however many projects there are.
+ */
+export async function readAllProjects(db: any): Promise<ProjectRow[]> {
+  const ids: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('projects').select('id').order('updated_at', { ascending: false }).range(from, from + 999);
     if (error) throw error;
-    const rows = ((data || []) as any[]).map(({ regions, suppressed, ...row }) => ({
-      ...row, regionIds: Array.isArray(regions) ? regions.map((r: any) => String(r?.id || '')) : [],
-      edits: markEdits(regions, row.actions, suppressed),
-    })) as ProjectRow[];
-    all.push(...rows);
-    if (rows.length < pageSize) break;
+    ids.push(...(data || []).map((row: any) => row.id));
+    if ((data || []).length < 1000) break;
   }
-  return all;
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
+  const all: ProjectRow[] = [];
+  for (let i = 0; i < batches.length; i += 4) {
+    const pages = await Promise.all(batches.slice(i, i + 4).map(async batch => {
+      const { data, error } = await db.from('projects').select(`${SELECT},kind:data->>kind`).in('id', batch);
+      if (error) throw error;
+      return (data || []) as any[];
+    }));
+    for (const { regions, suppressed, kind, ...row } of pages.flat()) {
+      if (kind != null) continue;
+      all.push({
+        ...row, regionIds: Array.isArray(regions) ? regions.map((r: any) => String(r?.id || '')) : [],
+        edits: markEdits(regions, row.actions, suppressed),
+      } as ProjectRow);
+    }
+  }
+  return all.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
 }
 
 async function handler(req: ApiRequest, res: ApiResponse) {
