@@ -31,6 +31,7 @@ export const AdminPage: React.FC = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [filter, setFilter] = useState('');
   const [projectOwner, setProjectOwner] = useState('');
   const showProjects = (ownerId: string) => { setProjectOwner(ownerId); setTab('projects'); };
@@ -41,31 +42,26 @@ export const AdminPage: React.FC = () => {
   }, []);
 
   const load = useCallback(async () => {
-    setBusy(true);
-    // Each part loads on its own: a failed statistics call never hides members waiting for approval.
+    setBusy(true); setStatsLoading(true); setError('');
+    // Each part shows as soon as it arrives: members (and approvals) never wait for the statistics,
+    // which read every question and take longer.
     const problems: string[] = [];
-    const [overview, analyticsResult, voiceResult] = await Promise.allSettled([
-      (async () => {
-        const response = await fetch('/api/admin/analytics?part=members', { headers: await authHeaders(), cache: 'no-store' });
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload?.members) throw new Error(payload?.error || 'Üye ve proje listesi alınamadı.');
-        return payload as Overview;
-      })(),
-      (async () => {
-        const response = await fetch('/api/admin/analytics', { headers: await authHeaders(), cache: 'no-store' });
-        const payload = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(payload?.error || 'Yönetim istatistikleri alınamadı.');
-        return payload;
-      })(),
-      elevenlabsService.checkStatus(),
-    ]);
-    if (overview.status === 'fulfilled') setData(overview.value);
-    else problems.push('Üye ve proje listesi alınamadı.');
-    if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
-    else problems.push(analyticsResult.reason instanceof Error ? analyticsResult.reason.message : 'Yönetim istatistikleri alınamadı.');
-    if (voiceResult.status === 'fulfilled') setVoice(voiceResult.value);
-    setError(problems.join(' '));
-    setBusy(false);
+    const note = (problem: string) => { problems.push(problem); setError(problems.join(' ')); };
+    const members = (async () => {
+      const response = await fetch('/api/admin/analytics?part=members', { headers: await authHeaders(), cache: 'no-store' });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.members) throw new Error(payload?.error || 'Üye ve proje listesi alınamadı.');
+      return payload as Overview;
+    })().then(setData, () => note('Üye ve proje listesi alınamadı.')).finally(() => setBusy(false));
+    void elevenlabsService.checkStatus().then(setVoice).catch(() => undefined);
+    const stats = (async () => {
+      const response = await fetch('/api/admin/analytics', { headers: await authHeaders(), cache: 'no-store' });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'Yönetim istatistikleri alınamadı.');
+      return payload;
+    })().then(setAnalytics, reason => note(reason instanceof Error ? reason.message : 'Yönetim istatistikleri alınamadı.'))
+      .finally(() => setStatsLoading(false));
+    await Promise.allSettled([members, stats]);
   }, []);
   useEffect(() => {
     void load();
@@ -202,8 +198,8 @@ export const AdminPage: React.FC = () => {
           <h2>Yönetim</h2>
           <p>Üyelik erişimini yönetin, öğretmenlerin üretimini ve kaynak kullanımını izleyin.</p>
         </div>
-        <button disabled={busy} onClick={() => void load()} className="studio-secondary">
-          <ArrowClockwise size={16} weight="bold" className={busy ? 'animate-spin' : ''} /> {busy ? 'Yükleniyor…' : 'Yenile'}
+        <button disabled={busy || statsLoading} onClick={() => void load()} className="studio-secondary">
+          <ArrowClockwise size={16} weight="bold" className={busy || statsLoading ? 'animate-spin' : ''} /> {busy || statsLoading ? 'Yükleniyor…' : 'Yenile'}
         </button>
       </header>
 
@@ -246,8 +242,8 @@ export const AdminPage: React.FC = () => {
       {tab === 'projects' && <ProjectsTab ctx={ctx} />}
 
       {tab === 'settings' && <StudioSettingsCard />}
-      {!analytics && !error && busy && (
-        <p className="text-sm text-[#787670] flex items-center gap-2"><ArrowClockwise size={16} className="animate-spin" /> Yönetim bilgileri yükleniyor…</p>
+      {!analytics && statsLoading && (
+        <p className="text-sm text-[#787670] flex items-center gap-2"><ArrowClockwise size={16} className="animate-spin" /> {data ? 'İstatistikler hazırlanıyor…' : 'Yönetim bilgileri yükleniyor…'}</p>
       )}
     </section>
   );

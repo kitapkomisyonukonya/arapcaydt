@@ -389,8 +389,8 @@ export async function readAllProjects(db: any): Promise<ProjectRow[]> {
   const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
   const all: ProjectRow[] = [];
-  for (let i = 0; i < batches.length; i += 4) {
-    const pages = await Promise.all(batches.slice(i, i + 4).map(async batch => {
+  for (let i = 0; i < batches.length; i += 8) {
+    const pages = await Promise.all(batches.slice(i, i + 8).map(async batch => {
       const { data, error } = await db.from('projects').select(`${SELECT},kind:data->>kind`).in('id', batch);
       if (error) throw error;
       return (data || []) as any[];
