@@ -21,10 +21,19 @@ export interface BatchOptions {
   examYear: string;
   /** Narrate questions without an MP3 with Gemini free-tier TTS first, then ElevenLabs fallback. */
   generateVoice: boolean;
+  /** Start each solution without an MP3 with “Soruya bakalım.” (an MP3 has its own words). */
+  opening?: boolean;
   /** Encode and download each MP4 once its markers are ready. */
   exportVideo: boolean;
   /** The teacher's caption and closing-card defaults. */
   video?: Partial<VideoConfig>;
+}
+
+export const OPENING = 'Soruya bakalım.';
+/** The solution with the opening sentence in front, once (a solution that already starts with it stays). */
+export function withOpening(solution: string): string {
+  const text = solution.trimStart();
+  return /^soruya bakal[ıi]m/i.test(text) ? solution : `${OPENING} ${text}`;
 }
 
 export interface BatchDeps<F> {
@@ -80,7 +89,7 @@ export async function runBatch<F extends { name: string }>(
       project = earlier ?? await deps.createProject({
         title: `Soru ${item.number}`, questionNumber: item.number, examYear: options.examYear, examName: options.examName,
         category: options.category, correctAnswer: item.answer || 'A', status: 'draft',
-        imageUrl: await deps.readDataUrl(item.image), imageFileName: item.image.name, solutionText: item.solution,
+        imageUrl: await deps.readDataUrl(item.image), imageFileName: item.image.name, solutionText: options.opening && !item.audio ? withOpening(item.solution) : item.solution,
         audioApproved: false, videoReady: false,
         videoConfig: { aspectRatio: '16:9', fps: 30, backgroundColor: '#FFFFFF', showWatermark: true, teacherTag: 'Soru Çözümü', annotations: [], ...options.video },
       });

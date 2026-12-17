@@ -53,6 +53,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   const [examName, setExamName] = useState(defaults.examName || '');
   const [examYear, setExamYear] = useState(defaults.examYear || `${new Date().getFullYear()} YDT`);
   const [generateVoice, setGenerateVoice] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [exportVideo, setExportVideo] = useState(true);
   // Finished videos wait here; they come as one ZIP at the end only if the teacher asks. Otherwise nothing is
   // downloaded until the teacher has checked the questions and presses "Hepsini ZIP olarak indir" (or a row's MP4).
@@ -72,13 +73,13 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       if (!live || !draft) return;
       setImages(draft.images || []); setAudios(draft.audios || []); setSolutions(draft.solutions || ''); setSolutionFile(draft.solutionFile || []);
       if (draft.category) setCategory(draft.category); setExamName(draft.examName || ''); if (draft.examYear) setExamYear(draft.examYear);
-      setGenerateVoice(!!draft.generateVoice); setExportVideo(draft.exportVideo !== false); setAsZip(draft.asZip !== false);
+      setGenerateVoice(!!draft.generateVoice); setOpening(!!draft.opening); setExportVideo(draft.exportVideo !== false); setAsZip(draft.asZip !== false);
       setRows(restoredRows(draft.rows));
     }).catch(() => undefined).finally(() => { if (live) setRestored(true); });
     return () => { live = false; };
   }, [owner]);
   useEffect(() => { batchVideoCache.set(owner, videos); }, [owner, videos]);
-  const draft = { images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, exportVideo, asZip, rows };
+  const draft = { images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, rows };
   const latest = useRef(draft);
   latest.current = draft;
   const saveDraft = useRef<() => void>(() => undefined);
@@ -86,7 +87,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   useEffect(() => {
     const timer = setTimeout(() => saveDraft.current(), 600);
     return () => clearTimeout(timer);
-  }, [restored, owner, images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, exportVideo, asZip, rows]);
+  }, [restored, owner, images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, rows]);
   // Leaving the page (or opening a question) saves at once, without waiting for the timer.
   useEffect(() => () => saveDraft.current(), []);
 
@@ -179,7 +180,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       now: () => Date.now(),
     };
     try {
-      await runBatch(items, { category, examName: examName.trim(), examYear: examYear.trim(), generateVoice, exportVideo, video: defaults.video }, deps,
+      await runBatch(items, { category, examName: examName.trim(), examYear: examYear.trim(), generateVoice, opening, exportVideo, video: defaults.video }, deps,
         (number, state) => {
           // A failed question's reason is kept for the admin panel (the table row is gone once the page closes).
           if (state.stage === 'failed') reportClientError(state.projectId ?? '', 'toplu', `Soru ${number} (${outcome[number] ?? 'creating'} adımı): ${state.message ?? ''}`);
@@ -283,6 +284,11 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
           <input type="checkbox" className="mt-1" checked={generateVoice} disabled={running} onChange={e => setGenerateVoice(e.target.checked)} />
           <span>MP3'ü olmayan soruları otomatik seslendir{generateVoice && voiceChars > 0 && <> · <strong>{runnable.filter(i => !i.audio).length} soru</strong></>}
             <span className="block text-xs text-[#787670]">Kapalıysa bu sorular oluşturulur ve ses için editörde bekler.</span></span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={opening} disabled={running} onChange={e => setOpening(e.target.checked)} />
+          <span>Her çözümün başına “Soruya bakalım.” ekle
+            <span className="block text-xs text-[#787670]">MP3’ü olmayan sorularda çözüm metni bu cümleyle başlar, ses de onu okur. Zaten böyle başlayan çözüme ikinci kez eklenmez.</span></span>
         </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={exportVideo} disabled={running} onChange={e => setExportVideo(e.target.checked)} />

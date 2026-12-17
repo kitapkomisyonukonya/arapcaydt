@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-17',
+    date: '17 Aralık 2026',
+    title: '“Soruya bakalım” tek tıkla',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Toplu üretimde **Her çözümün başına “Soruya bakalım.” ekle** kutusu var. İşaretlerseniz MP3’ü olmayan her çözüm bu cümleyle başlar ve ses de onu okur; her soruya ayrıca yazmanız gerekmez. Zaten böyle başlayan çözüme ikinci kez eklenmez.', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-16',
     date: '16 Aralık 2026',
     title: 'Yarım ses kaydedilmiyor',

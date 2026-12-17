@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runBatch, VOICE_SPACING_MS, type BatchDeps, type BatchRowState } from '../src/features/batch/batchRunner';
+import { runBatch, withOpening, VOICE_SPACING_MS, type BatchDeps, type BatchRowState } from '../src/features/batch/batchRunner';
 import type { BatchItem } from '../src/features/batch/batchPlan';
 import type { QuestionProject } from '../src/types';
 
@@ -112,4 +112,13 @@ test('continuing a stopped batch reuses its questions and keeps their approved v
   assert.deepEqual(calls, ['markers 1 B', 'export 1', 'download 1', 'create 2', 'voice 2', 'markers 2 B', 'export 2', 'download 2'],
     'question 1 continues without a new project or voice request; a deleted one is created again');
   assert.equal(rows.get(1)!.projectId, 'p7');
+});
+
+test('"Soruya bakalım." starts each solution that will be voiced, once; an MP3 question keeps its own text', async () => {
+  assert.equal(withOpening('Cümlede boşluğa ne gelir?'), 'Soruya bakalım. Cümlede boşluğa ne gelir?');
+  assert.equal(withOpening('  Soruya bakalım. Cümlede'), '  Soruya bakalım. Cümlede');
+  const texts: string[] = [];
+  const { deps } = fakeDeps({ createProject: async p => { texts.push(p.solutionText); return { ...p, id: `p${texts.length}`, createdAt: '', updatedAt: '' } as QuestionProject; } });
+  await runBatch([item(1), item(2, { audio: { name: 'soru2.mp3' } })], { ...options, opening: true }, deps, collect().update);
+  assert.deepEqual(texts, ['Soruya bakalım. Soru 1\nDoğru cevap B.', 'Soru 2\nDoğru cevap B.']);
 });

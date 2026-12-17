@@ -16,6 +16,8 @@ export interface BatchDraft {
   examName: string;
   examYear: string;
   generateVoice: boolean;
+  /** Older drafts have none: off. */
+  opening?: boolean;
   exportVideo: boolean;
   asZip: boolean;
   rows: Record<number, BatchRowState>;
