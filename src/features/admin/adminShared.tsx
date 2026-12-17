@@ -10,11 +10,6 @@ export interface Member {
   role: string;
   status: string;
   questions: number;
-  mock_questions: number;
-  mock_exams: number;
-  voice_attempts: number;
-  voices: number;
-  characters: number;
   exports: number;
 }
 export interface Overview {

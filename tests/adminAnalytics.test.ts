@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clientErrorIssues, isCompleted, readAllProjects, summarizeWeek, summarizeProjects, CURRENT_PIPELINE_VERSION, type ProjectRow } from '../api/admin/analytics';
+import { clientErrorIssues, isCompleted, readAllProjects, readMembers, summarizeWeek, summarizeProjects, CURRENT_PIPELINE_VERSION, type ProjectRow } from '../api/admin/analytics';
 import { CURRENT_PIPELINE_VERSION as EDITOR_VERSION } from '../src/features/question-editor/readiness';
 
 const options = ['option-a', 'option-b', 'option-c', 'option-d', 'option-e'];
@@ -181,4 +181,21 @@ test('projects are read by id in small batches; the JSON is never scanned to pic
   assert.equal(calls.filter(c => c === 'batch').length, 13);
   assert.deepEqual(projects[0].regionIds, ['r1']);
   assert.ok(projects.every((p, i) => i === 0 || projects[i - 1].updated_at >= p.updated_at), 'newest first');
+});
+
+test('the members list counts questions and MP4s from plain columns, page by page', async () => {
+  const projects = Array.from({ length: 1500 }, (_, i) => ({ owner_id: i < 1200 ? 'a' : 'b' }));
+  const exports = [{ owner_id: 'a' }, { owner_id: 'a' }];
+  const query = (rows: any[]) => {
+    const q: any = { select: () => q, order: () => q, eq: () => q,
+      range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+      limit: async () => ({ data: [{ id: 1 }], error: null }),
+      then: (done: any) => done({ data: [{ id: 'a', status: 'approved' }, { id: 'b', status: 'pending' }, { id: 'c', status: 'pending' }], error: null }) };
+    return q;
+  };
+  let activityCalls = 0;
+  const db = { from: (table: string) => table === 'projects' ? query(projects) : table === 'activity' ? query(activityCalls++ === 0 ? exports : []) : query([]) };
+  const { members, activity } = await readMembers(db);
+  assert.deepEqual(members.map((m: any) => [m.id, m.questions, m.exports]), [['a', 1200, 2], ['b', 300, 0], ['c', 0, 0]]);
+  assert.equal(activity.length, 1);
 });

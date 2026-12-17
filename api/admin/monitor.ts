@@ -4,6 +4,7 @@ import { serviceDatabase } from '../../server/auth.js';
 import { logged } from '../../server/errorLog.js';
 import { readAsset, signAssets } from '../../server/assets.js';
 import { pacificDayStart } from '../../server/quota.js';
+import { readAllProjects, readMembers } from './analytics.js';
 
 /**
  * Read-only report for the morning check (a scheduled Claude session): the last hours' problem
@@ -15,6 +16,7 @@ import { pacificDayStart } from '../../server/quota.js';
  *   GET /api/admin/monitor?project=<id>     one question (text, answer, marks, a 10-minute picture link; no audio)
  *   GET /api/admin/monitor?project=<id>&picture=1   that question's picture itself
  *   GET /api/admin/monitor?list=1           question ids with a picture (for measuring the reader)
+ *   GET /api/admin/monitor?panel=1          how long the Yönetim panel's two reads take (counts and milliseconds only)
  *   GET /api/admin/monitor?usage=1          today's (Google day) voice and timing requests per teacher and key, and who has a key (last 4 only)
  * The check may also send one fixed answer (SOLVED_REPLY), nothing else, once a problem is fixed:
  *   POST /api/admin/monitor?feedback=<id>   answers that report and marks it solved
@@ -52,6 +54,14 @@ async function handler(req: ApiRequest, res: ApiResponse) {
     const { data, error } = await db.from('feedback').select('id,screenshots').eq('id', id(req.query.screenshots)).maybeSingle();
     if (error) return res.status(500).json({ error: error.message });
     return data ? res.status(200).json(data.screenshots ?? []) : res.status(404).json({ error: 'Not found' });
+  }
+  if (req.query?.panel) {
+    const timed = async <T,>(read: () => Promise<T>) => { const at = Date.now(); try { return { value: await read(), ms: Date.now() - at }; } catch (error) { return { error: (error as Error)?.message || String(error), ms: Date.now() - at }; } };
+    const [members, projects] = await Promise.all([timed(() => readMembers(db)), timed(() => readAllProjects(db))]);
+    return res.status(200).json({
+      members: 'value' in members ? { ms: members.ms, count: members.value!.members.length, pending: members.value!.members.filter((m: any) => m.status === 'pending').length } : members,
+      projects: 'value' in projects ? { ms: projects.ms, count: projects.value!.length } : projects,
+    });
   }
   if (req.query?.usage) {
     const [activity, keys, profiles] = await Promise.all([

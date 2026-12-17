@@ -406,6 +406,40 @@ export async function readAllProjects(db: any): Promise<ProjectRow[]> {
   return all.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
 }
 
+/** Every page of a query over plain columns (no JSON is read, so it stays cheap as tables grow). */
+async function readPaged(page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
+  return rows;
+}
+
+/**
+ * The members list (with each one's question and MP4 count) and the latest activity, for the
+ * panel's first view. It replaces the admin_overview database function, whose per-member
+ * JSON scans ran past the statement timeout once there were thousands of questions (2026-12-17).
+ */
+export async function readMembers(db: any) {
+  const [profiles, projects, exports, activity] = await Promise.all([
+    db.from('profiles').select('*').order('created_at', { ascending: false }),
+    readPaged((from, to) => db.from('projects').select('owner_id').order('id').range(from, to)),
+    readPaged((from, to) => db.from('activity').select('owner_id').eq('kind', 'video_export').order('created_at', { ascending: false }).range(from, to)),
+    db.from('activity').select('*').order('created_at', { ascending: false }).limit(100),
+  ]);
+  if (profiles.error) throw profiles.error;
+  const tally = (rows: any[]) => rows.reduce((counts: Record<string, number>, row) => { counts[row.owner_id] = (counts[row.owner_id] || 0) + 1; return counts; }, {});
+  const questions = tally(projects), downloads = tally(exports);
+  return {
+    members: (profiles.data || []).map((p: any) => ({ ...p, questions: questions[p.id] || 0, exports: downloads[p.id] || 0 })),
+    projects: [],
+    activity: activity.error ? [] : activity.data || [],
+  };
+}
+
 async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -416,6 +450,15 @@ async function handler(req: ApiRequest, res: ApiResponse) {
   if (!member) return;
   if (member.profile?.role !== 'admin') {
     return res.status(403).json({ error: 'Yönetici yetkisi gerekli.' });
+  }
+
+  if (req.query?.part === 'members') {
+    try {
+      return res.status(200).json(await readMembers(serviceDatabase()));
+    } catch (error) {
+      console.error('[Admin members]', messageOf(error) || error);
+      return res.status(500).json({ error: 'Üye ve proje listesi alınamadı.' });
+    }
   }
 
   try {

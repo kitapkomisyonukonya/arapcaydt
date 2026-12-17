@@ -45,7 +45,12 @@ export const AdminPage: React.FC = () => {
     // Each part loads on its own: a failed statistics call never hides members waiting for approval.
     const problems: string[] = [];
     const [overview, analyticsResult, voiceResult] = await Promise.allSettled([
-      database().rpc('admin_overview'),
+      (async () => {
+        const response = await fetch('/api/admin/analytics?part=members', { headers: await authHeaders(), cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.members) throw new Error(payload?.error || 'Üye ve proje listesi alınamadı.');
+        return payload as Overview;
+      })(),
       (async () => {
         const response = await fetch('/api/admin/analytics', { headers: await authHeaders(), cache: 'no-store' });
         const payload = await response.json().catch(() => null);
@@ -54,7 +59,7 @@ export const AdminPage: React.FC = () => {
       })(),
       elevenlabsService.checkStatus(),
     ]);
-    if (overview.status === 'fulfilled' && !overview.value.error) setData(overview.value.data);
+    if (overview.status === 'fulfilled') setData(overview.value);
     else problems.push('Üye ve proje listesi alınamadı.');
     if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value);
     else problems.push(analyticsResult.reason instanceof Error ? analyticsResult.reason.message : 'Yönetim istatistikleri alınamadı.');
