@@ -181,6 +181,26 @@ export function stemSentenceLines(text: string, root: Pick<AnnotationRegion, 'x'
 }
 
 /**
+ * A word of the question's own sentence found only in the solution panel printed beside the
+ * options (the slide's "ÇÖZÜM" box quoting it): the reader garbled it in the sentence and read it
+ * cleanly in the panel. The mention points at the question, not at the panel, so it is not drawn
+ * there. Words found only in the panel (a word the question does not have) stay.
+ */
+export function isPanelEcho(region: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>, phrase: string,
+  sentence: string, options: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>[]): boolean {
+  if (options.length < 4 || !sentence) return false;
+  const top = Math.min(...options.map(o => o.y)), bottom = Math.max(...options.map(o => o.y + o.height));
+  const left = Math.min(...options.map(o => o.x)), right = Math.max(...options.map(o => o.x + o.width));
+  const cx = region.x + region.width / 2, cy = region.y + region.height / 2;
+  if (cy < top || cy > bottom + .02 || (cx >= left - .02 && cx <= right + .02)) return false;
+  const own = normalizeArabic(sentence).split(/\s+/).filter(Boolean);
+  const said = normalizeArabic(phrase).split(/\s+/).filter(Boolean);
+  // A prefix (و، ف، ال، بال) or a short ending on the sentence's word is the same word.
+  return said.length > 0 && said.every(w => w.length >= 2 && own.some(o => o === w
+    || (o.endsWith(w) && o.length - w.length <= 3) || (o.startsWith(w) && o.length - w.length <= 2)));
+}
+
+/**
  * Where the solution's Arabic is underlined on the question. A passage read in full is found as a
  * whole (one underline per printed line); the shorter phrases are looked for without it, and a
  * later mention of its words points into it. A long option read aloud is underlined in the option.
@@ -204,6 +224,11 @@ export function planArabicMarks(solutionText: string, stemWords: OCRWord[], arab
   passageMatches.push(...stem);
   const passageRanges = [...new Set(found.map(m => m.passageEnd))].map(end => [startOf(end), end] as const);
   if (stem.length) passageRanges.push([stem[0].sourceStart, stem[0].passageEnd]);
+  // The question's own Arabic: its passages, or the sentence read first.
+  const first = findPassages(solutionText, 3)[0];
+  const sentence = [...found.filter(m => !optionsOwn(m)).map(m => solutionText.slice(startOf(m.passageEnd), m.passageEnd)),
+    ...(first && !/[\u0621-\u064A]/.test(solutionText.slice(0, first[0].from)) && !optionReadAt(solutionText, first[0].from)
+      ? [solutionText.slice(first[0].from, first[first.length - 1].to)] : [])].join(' ');
   const withoutPassages = passageRanges.reduce((text, [from, to]) => text.slice(0, from) + ' '.repeat(to - from) + text.slice(to), solutionText);
   const lines = new Set<object>(passageMatches);
   const arabicMatches = [
@@ -212,7 +237,8 @@ export function planArabicMarks(solutionText: string, stemWords: OCRWord[], arab
       findBestArabicMatches(withoutPassages, stemWords, arabicStemWords, passageMatches.flatMap(m => m.matchedWords)), passageMatches), stemWords),
   ].filter(m => !suppressed.has(m.region.id) || m.region.id.startsWith('arabic-passage-'))
     // Passage lines (the passage read in full) stay; other marks never stand for an option's own text.
-    .filter(m => lines.has(m) || !isOptionQuote(solutionText, m.phrase, options));
+    .filter(m => lines.has(m) || !isOptionQuote(solutionText, m.phrase, options))
+    .filter(m => !m.region.id.startsWith('arabic-grounded') || !isPanelEcho(m.region, m.phrase, sentence, options));
   arabicMatches.push(...optionLineMarks(solutionText, words, options).filter(m => !suppressed.has(m.region.id)));
   return { passageMatches, arabicMatches };
 }

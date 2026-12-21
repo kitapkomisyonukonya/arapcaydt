@@ -50,3 +50,17 @@ test('with the options unread the question\'s text is not looked for', () => {
   const { arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(), options.slice(4), words, root);
   assert.ok(!arabicMatches.some(m => m.region.id.startsWith('arabic-stem-')));
 });
+
+// The sentence's word read cleanly only in the "ÇÖZÜM" panel beside the options.
+const PANEL = `Soruya bakalım
+كَتَبَ الطّالِبُ الْواجِبَ وَالرِّسالَةَ.
+Analiz: الرِّسالَةَ ma‘tûftur. حَقِيبَةٌ müennestir.
+Doğru cevap: E`;
+const panelWords = [...words, word('الرسالة', .70, .55), word('حقيبة', .78, .60)];
+
+test('a word of the question\'s sentence is not underlined in the solution panel beside the options', () => {
+  const { arabicMatches } = planArabicMarks(PANEL, panelWords, [], new Set(), options, panelWords, root);
+  const inPanel = arabicMatches.filter(m => m.region.y > .45 && m.region.x > .5).map(m => m.phrase);
+  // The question's word points at the question; a word only the panel has stays.
+  assert.deepEqual(inPanel, ['حَقِيبَةٌ']);
+});

@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-21',
+    date: '21 Aralık 2026',
+    title: 'Çözüm kutusunda yanlış çizgi yok',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Çözümde sorudaki cümlenin bir kelimesi anılınca, altı artık slaytın sağındaki **ÇÖZÜM** kutusunda çizilmez; o kelime sorunun cümlesindedir. Yalnızca ÇÖZÜM kutusunda geçen kelimeler eskisi gibi çizilir.', help: 'isaretler' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-17',
     date: '17 Aralık 2026',
     title: '“Soruya bakalım” tek tıkla',
