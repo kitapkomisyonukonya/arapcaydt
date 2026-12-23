@@ -2,7 +2,10 @@ export function readDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Dosya okunamadı.'));
+    // The browser keeps only a link to a file picked from the computer: once that file is moved,
+    // renamed, deleted or saved over, it can no longer be read and has to be added again.
+    const name = (file as File).name;
+    reader.onerror = () => reject(new Error(`${name ? `“${name}” dosyası` : 'Dosya'} okunamadı. Bilgisayarda taşınmış, silinmiş ya da değiştirilmiş olabilir; dosyayı yeniden ekleyin.`));
     reader.readAsDataURL(file);
   });
 }

@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-23',
+    date: '23 Aralık 2026',
+    title: 'Okunamayan dosya ne yapılacağını söylüyor',
+    groups: [
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Bir görsel ya da MP3 bilgisayarda taşınır, silinir ya da üzerine kaydedilirse stüdyo onu artık okuyamaz. Önceden yalnız “Dosya okunamadı” yazıyordu ve tekrar denemek işe yaramıyordu. Artık hangi dosyanın okunamadığı ve onu yeniden eklemeniz gerektiği yazıyor.', help: 'toplu-uretim' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-21',
     date: '21 Aralık 2026',
     title: 'Çözüm kutusunda yanlış çizgi yok',
