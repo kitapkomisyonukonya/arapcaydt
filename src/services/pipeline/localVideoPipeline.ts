@@ -1,5 +1,6 @@
 import { AnnotationRegion, VideoAction, NarrationWord, NarrationSource, VideoCaption } from '../../types';
 import { localOcrService } from '../ocr/localOcrService';
+import { readSlide } from '../ocr/lineReader';
 import { detectYdtQuestionRegions, dropAnswerBadge } from '../ocr/ydtQuestionDetector';
 import { extractArabicPhrases, normalizeArabic } from '../ocr/arabicMatcher';
 import { findPassages } from '../ocr/passageMatcher';
@@ -12,6 +13,7 @@ import { imagePixels, imageSignature, loadTemplateProfiles, saveTemplateProfiles
 import { fitOptionsToInk } from '../ocr/optionInk';
 import { SLIDE_WIDTH, placeOnSlide, readingOnSlide, slideSentenceLines } from '../ocr/readySlide';
 import { findQuestion } from '../ocr/questionPage';
+import { pictureMismatch } from './pictureCheck';
 
 export interface LocalPipelineProgress {
   stage: 'ocr' | 'detect_layout' | 'arabic_matching' | 'semantic_parsing' | 'timeline_align' | 'completed';
@@ -49,6 +51,9 @@ export interface LocalPipelineResult {
   visionReading?: OCRResult['visionReading'];
 }
 
+const printedOptions = (regions: AnnotationRegion[]) => regions.flatMap(r => /^option-[a-e]$/.test(r.id)
+  ? [{ letter: r.id.slice(-1).toUpperCase() as 'A' | 'B' | 'C' | 'D' | 'E', text: r.content ?? '' }] : []);
+
 export class LocalVideoPipeline {
   private static instance: LocalVideoPipeline;
 
@@ -57,6 +62,22 @@ export class LocalVideoPipeline {
       LocalVideoPipeline.instance = new LocalVideoPipeline();
     }
     return LocalVideoPipeline.instance;
+  }
+
+  /**
+   * Whether the picture belongs to another question than the solution (see pictureMismatch), before
+   * any voice is made. Only pages our own reader knows are checked; null means nothing to say.
+   */
+  public async checkPicture(imageUrl: string, solutionText: string): Promise<string | null> {
+    const slide = await findQuestion(imageUrl);
+    if (!slide) return null;
+    const reading = readingOnSlide(await readSlide(imageUrl, slide), slide);
+    const { regions } = detectYdtQuestionRegions(reading);
+    placeOnSlide(regions, slide, reading.words);
+    return pictureMismatch(solutionText, printedOptions(regions), {
+      printed: slide.options.find(o => o.highlighted)?.letter,
+      said: parseSolutionSemantics(solutionText, regions).deducedCorrectAnswer,
+    });
   }
 
   /**
@@ -213,6 +234,9 @@ export class LocalVideoPipeline {
       actions: actions.map(a => ({ type: a.type, region: a.targetRegionId, start: time(a.start), duration: time(a.duration), label: a.label })),
     });
     const warnings: string[] = [];
+    const wrongPicture = slide && rawOcr.engine === 'line' && pictureMismatch(solutionText, printedOptions(layout.regions),
+      { printed: slide.options.find(o => o.highlighted)?.letter, said: parseResult.deducedCorrectAnswer });
+    if (wrongPicture) warnings.push(wrongPicture);
     const covered = new Set([...arabicMatches.map(m => m.phrase), ...options.map(r => r.content || '')].flatMap(p => normalizeArabic(p).split(' ')));
     const unread = [...new Set(extractArabicPhrases(solutionText).flatMap(p => p.split(/\s+/)).filter(w => !covered.has(normalizeArabic(w))))];
     if (unread.length) warnings.push(`Görselde eşleştirilemeyen Arapça kelimeler: ${unread.slice(0,8).join('، ')}${unread.length>8?'…':''}. Bu kelimelere tahmini vurgu eklenmedi; gerekirse önizlemede ▁ aracıyla altlarını çizin.`);

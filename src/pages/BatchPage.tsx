@@ -187,6 +187,7 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
         align: async untimed => narrationService.alignGeneratedNarration((await projectRepository.save({ ...p, narrationSource: untimed.source, audioNarration: untimed.compat })).id),
         transcribe: async upload => localWhisperService.transcribeAudioLocally(await upload.arrayBuffer()),
       }),
+      checkPicture: async p => localVideoPipeline.checkPicture(await freshAssetUrl(p.imageUrl), p.solutionText),
       runPipeline: async (p, declared) => localVideoPipeline.executePipeline({ imageUrl: await freshAssetUrl(p.imageUrl), solutionText: p.solutionText,
         narrationSource: p.narrationSource!, correctAnswer: declared }),
       exportVideo: (p, onPercent, signal) => exportProjectVideo(p, onPercent, signal),

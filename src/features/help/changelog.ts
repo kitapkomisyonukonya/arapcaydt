@@ -18,6 +18,7 @@ export const NEWS: NewsEntry[] = [
           { text: 'Arapça soruları artık stüdyonun sizin sorularınızla eğitilmiş kendi okuyucusu okuyor. Harekeli yazıyı, parçayı ve şıkları neredeyse hatasız okur; işaretler birkaç saniyede hazır olur.', help: 'isaretler' },
           { text: 'Hazır slaytlarda, çıkmış sorularda ve denemelerde şık kutuları görseldeki yerine oturur: şıklar alt alta, yan yana ya da parçanın yanında olsa da kutu şıkkın bütün yazısını kapsar.', help: 'isaretler' },
           { text: 'Sorunun cümlesi ve parçadan okuduğunuz bölüm, okunurken satır satır ve tam yerinden çizilir. Eski sorularda denemek için **İşaretleri yeniden hazırla**’ya basın.', help: 'isaretler' },
+          { text: 'Görsel başka bir soruya aitse ya da görselde işaretli cevap çözümdekinden farklıysa stüdyo bunu **Yayına hazır** listesinde kırmızı bir maddeyle söyler.', help: 'isaretler' },
         ],
       },
       {
@@ -25,6 +26,7 @@ export const NEWS: NewsEntry[] = [
         items: [
           { text: 'Bütün klasörü ya da bir ZIP dosyasını tek seferde bırakabilirsiniz: görseller, MP3’ler ve çözüm dosyası kendi kutusuna gider. Sonradan eklediğiniz dosyalar öncekilerin yanına eklenir.', help: 'toplu-uretim' },
           { text: 'Çözümleri **Word** dosyasından (.docx) alabilirsiniz; kopyalayıp yapıştırmanız gerekmez.', help: 'toplu-uretim' },
+          { text: 'Bir sorunun görseli çözümüyle uyuşmuyorsa (başka setten gelmişse) o soru seslendirilmeden bekletilir; ses hakkınız boşa gitmez.', help: 'toplu-uretim' },
           { text: 'Dosya adlarında soru numarası yoksa bir kutucukla dosyaları adlarının sırasıyla eşleştirebilirsiniz.', help: 'toplu-uretim' },
           { text: 'Hazırlanan soruları indirmeden önce **Arka arkaya izle** ile sırayla izleyebilirsiniz. İnen ZIP’in içinde videoların başlık, konu, cevap ve süre listesi de var.', help: 'toplu-uretim' },
         ],

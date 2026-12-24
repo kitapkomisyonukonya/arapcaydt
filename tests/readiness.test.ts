@@ -67,5 +67,8 @@ test('notes from "İşaretleri hazırla" become one plain line with a button, ne
   assert.equal(r.level, 'check');
   assert.equal(adviceFor('Çözüm metni D diyor; seçili cevap C idi. Video sesle uyumlu olması için D şıkkını işaretler.')!.label,
     'Seçili cevap C idi; çözüm metni D dediği için D işaretlendi.');
+  const wrongPicture = assessReadiness(project({ warnings: ['Görseldeki şıklar çözümdekilerle aynı değil; görsel başka bir soruya ait olabilir.'] }));
+  assert.equal(wrongPicture.level, 'blocked', 'a picture of another question must be fixed before publishing');
+  assert.equal(adviceFor('Görselde doğru cevap C olarak işaretli, çözüm metni D diyor.')!.status, 'fail');
   assert.equal(adviceFor('Yeni bir not.')!.label, 'Yeni bir not.', 'an unknown note is still shown');
 });

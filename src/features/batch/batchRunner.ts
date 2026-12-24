@@ -46,6 +46,8 @@ export interface BatchDeps<F> {
   alignGeneratedVoice?(project: QuestionProject): Promise<{ words: Array<{ text: string; start: number; end: number }>; timingSource: 'gemini-transcribe' | 'forced-alignment' }>;
   alignGeneratedVoiceLocal?(project: QuestionProject): Promise<Array<{ text: string; start: number; end: number }>>;
   prepareUpload(project: QuestionProject, file: F): Promise<UploadedNarrationResult>;
+  /** Why the picture can't be this solution's (see pictureMismatch), or null. */
+  checkPicture?(project: QuestionProject): Promise<string | null>;
   runPipeline(project: QuestionProject, declaredAnswer?: QuestionProject['correctAnswer']): Promise<LocalPipelineResult>;
   exportVideo(project: QuestionProject, onPercent: (percent: number) => void, signal?: AbortSignal): Promise<Blob>;
   download(blob: Blob, project: QuestionProject): void;
@@ -107,6 +109,12 @@ export async function runBatch<F extends { name: string }>(
         project = await deps.saveProject({ ...project, narrationSource: { ...uploaded.source, isApproved: true },
           audioNarration: { ...uploaded.compat, isApproved: true }, audioApproved: true, status: 'audio_approved' });
       } else if (options.generateVoice) {
+        // A picture from another set is caught before it uses up a voice; "Yarım kalanları tamamla" goes on regardless.
+        const wrongPicture = earlier ? null : await deps.checkPicture?.(project).catch(() => null);
+        if (wrongPicture) {
+          update(item.number, { stage: 'stopped', projectId, message: `${wrongPicture} Ses hakkı harcanmadı: “Düzenle” ile kontrol edin, sonra “Yarım kalanları tamamla”ya basın.` });
+          continue;
+        }
         step('voice', 'Gemini TTS ile seslendiriliyor');
         await spaceVoice();
         const generated = await deps.generateVoice(project);

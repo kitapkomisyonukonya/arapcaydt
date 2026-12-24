@@ -122,3 +122,20 @@ test('"Soruya bakalım." starts each solution that will be voiced, once; an MP3 
   await runBatch([item(1), item(2, { audio: { name: 'soru2.mp3' } })], { ...options, opening: true }, deps, collect().update);
   assert.deepEqual(texts, ['Soruya bakalım. Soru 1\nDoğru cevap B.', 'Soru 2\nDoğru cevap B.']);
 });
+
+test('a picture of another question is held back before a voice is made; continuing goes on with it', async () => {
+  const projects = new Map<string, QuestionProject>();
+  const { deps, calls } = fakeDeps({ checkPicture: async p => p.questionNumber === 1 ? 'Görseldeki şıklar çözümdekilerle aynı değil.' : null,
+    loadProject: async id => projects.get(id) ?? null });
+  const create = deps.createProject;
+  deps.createProject = async p => { const made = await create(p); projects.set(made.id, made); return made; };
+  const { rows, update } = collect();
+  await runBatch([item(1), item(2)], options, deps, update);
+  assert.equal(rows.get(1)!.stage, 'stopped');
+  assert.match(rows.get(1)!.message!, /Ses hakkı harcanmadı/);
+  assert.equal(rows.get(2)!.stage, 'done');
+  assert.ok(!calls.includes('voice 1') && calls.includes('voice 2'));
+  await runBatch([item(1)], options, deps, update, undefined, { 1: rows.get(1)!.projectId! });
+  assert.equal(rows.get(1)!.stage, 'done');
+  assert.equal(calls.filter(c => c === 'voice 1').length, 1);
+});

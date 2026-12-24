@@ -29,6 +29,8 @@ export function adviceFor(warning: string): ReadinessItem | null {
   if (paragraph) return { id: 'paragraph', status: 'warn', label: `Arapça paragrafın (“${paragraph[1].trim()}…”) altı çizilemedi. Görselde satır satır çizebilirsiniz.`, action: 'regions' };
   const answer = /^Çözüm metni ([A-E]) diyor; seçili cevap ([A-E])/.exec(warning);
   if (answer) return { id: 'note', status: 'warn', label: `Seçili cevap ${answer[2]} idi; çözüm metni ${answer[1]} dediği için ${answer[1]} işaretlendi.`, action: 'text' };
+  if (/^Görselde(ki şıklar çözümdekilerle aynı değil| doğru cevap [A-E] olarak işaretli)/.test(warning))
+    return { id: 'note', status: 'fail', label: `${warning} 1 Soru adımında görseli ve çözümü kontrol edin.` };
   if (warning.startsWith('Animasyon adımı bulunamadı')) return { id: 'note', status: 'warn', label: 'Hiç işaret hazırlanamadı. Görselde elle işaret ekleyin.', action: 'regions' };
   return { id: 'note', status: 'warn', label: warning };
 }
