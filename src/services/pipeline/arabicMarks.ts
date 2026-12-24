@@ -1,7 +1,7 @@
 import type { AnnotationRegion } from '../../types';
 import type { OCRWord } from '../ocr/ocrTypes';
 import { findBestArabicMatches, groupOcrWordsIntoLines, normalizeArabic } from '../ocr/arabicMatcher';
-import { findPassageMatches, findPassages, withPassageReferences, withTolerantPhrases, wordLikeness, type PassageMatch } from '../ocr/passageMatcher';
+import { alignPassage, findPassageMatches, findPassages, withPassageReferences, withTolerantPhrases, wordLikeness, type PassageMatch } from '../ocr/passageMatcher';
 
 /** The words whose middle is outside every given box (the question text without its options). */
 export function wordsOutside(words: OCRWord[], boxes: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>[]): OCRWord[] {
@@ -37,11 +37,49 @@ export function isOptionQuote(text: string, phrase: string, options: Pick<Annota
   const at = occurrences(text, phrase);
   if (!at.length) return false;
   if (at.every(i => readAsOption(text, i))) return true;
-  const words = normalizeArabic(phrase).split(' ').filter(Boolean);
-  if (words.length < 3 || at.some(i => pointsAtPassage(text, i))) return false;
-  return options.some(option => {
-    const own = new Set(normalizeArabic(option.content || '').split(' '));
-    return words.filter(w => own.has(w)).length >= words.length * .7;
+  if (normalizeArabic(phrase).split(' ').filter(Boolean).length < 3 || at.some(i => pointsAtPassage(text, i))) return false;
+  return options.some(option => isOptionText(phrase, option));
+}
+
+/** Most of the phrase's words are printed in the option. */
+function isOptionText(phrase: string, option: Pick<AnnotationRegion, 'content'>): boolean {
+  const words = normalizeArabic(phrase).split(' ').filter(Boolean), own = new Set(normalizeArabic(option.content || '').split(' '));
+  return words.filter(w => own.has(w)).length >= words.length * .7;
+}
+
+type Rect = Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>;
+
+/**
+ * The question's sentence on a page we know: its printed lines come from the picture (see readySlide
+ * and questionPage) and its words are read there, so each line the solution reads out is drawn whole,
+ * up to the sentence's own first and last word where other print shares the line. Read before the
+ * options; a word or two when the rest is blank ("جاءَتِ الْبِنْتُ ----"). None when the solution's
+ * first Arabic is not on these lines (a Turkish sentence whose Arabic is in the options).
+ */
+export function printedSentenceLines(text: string, lines: Rect[], words: OCRWord[]): PassageMatch[] {
+  const options = text.search(/^[\s\u200e\u200f•*-]*[A-E]\s*[).]/m);
+  const runs = findPassages(options < 0 ? text : text.slice(0, options), 1);
+  const sentence = runs.find(r => r.length >= 3) ?? runs.sort((a, b) => b.length - a.length)[0];
+  if (!sentence) return [];
+  const rows = lines.map(b => words.filter(w => /[\u0621-\u064A]/.test(w.text) && w.y + w.height / 2 > b.y && w.y + w.height / 2 < b.y + b.height
+    && w.x + w.width / 2 > b.x && w.x + w.width / 2 < b.x + b.width).sort((a, b) => b.x - a.x));
+  const seen = rows.flatMap((row, line) => row.flatMap(word => normalizeArabic(word.text).split(' ').filter(Boolean).map(norm => ({ norm, word, line }))));
+  const pairs = alignPassage(sentence.map(t => t.norm), seen.map(t => t.norm));
+  // A word or two are the sentence only when little else is printed there, not a word quoted from it.
+  if (pairs.length < Math.max(1, sentence.length * .5, sentence.length < 3 ? seen.length * .5 : 0)) return [];
+  // Words read otherwise than printed before the first alike one (or after the last) are the ones next to it.
+  const first = pairs[0][1] - pairs[0][0], last = pairs[pairs.length - 1][1] + sentence.length - 1 - pairs[pairs.length - 1][0];
+  const drawn = [...new Set(pairs.map(([, t]) => seen[t].line))];
+  return drawn.map((line, k) => {
+    const b = lines[line], on = seen.map((t, i) => ({ ...t, i })).filter(t => t.line === line), own = on.filter(t => t.i >= first && t.i <= last);
+    const right = on.some(t => t.i < first) ? Math.max(...own.map(t => t.word.x + t.word.width)) + .005 : b.x + b.width;
+    const x = on.some(t => t.i > last) ? Math.min(...own.map(t => t.word.x)) - .005 : b.x;
+    const startsWith = (at: number) => pairs.find(([, t]) => seen[t].line === drawn[at])![0];
+    const from = k ? startsWith(k) : 0, to = k < drawn.length - 1 ? startsWith(k + 1) - 1 : sentence.length - 1;
+    const sourceStart = sentence[from].from, sourceEnd = sentence[Math.max(from, to)].to, content = text.slice(sourceStart, sourceEnd);
+    return { phrase: content, matchedWords: [...new Set(own.map(t => t.word))], sourceStart, sourceEnd, passageEnd: sentence[sentence.length - 1].to, region: {
+      id: `arabic-stem-line-${k + 1}`, label: `Soru cümlesi${drawn.length > 1 ? `, ${k + 1}. satır` : ''}`, type: 'phrase', x, y: b.y, width: right - x, height: b.height, content,
+    } };
   });
 }
 
@@ -132,20 +170,27 @@ export function isPanelEcho(region: Pick<AnnotationRegion, 'x' | 'y' | 'width' |
  * Removed marks stay removed, except passage lines.
  */
 export function planArabicMarks(solutionText: string, stemWords: OCRWord[], arabicStemWords?: OCRWord[], suppressed: ReadonlySet<string> = new Set(),
-  options: AnnotationRegion[] = [], root?: Pick<AnnotationRegion, 'x' | 'y' | 'width' | 'height'>) {
+  options: AnnotationRegion[] = [], root?: Rect, printed: Rect[] = []) {
   // An option's own sentence read under its letter ("A) لَمْ يَتَّفِقِ …") that shares most of its words
   // with the question's passage is found again on the passage's lines; it is the option's, not a second
   // reading of the passage (the option's frame shows it), and its words are not looked
-  // for on the question either. Found anywhere else (an option box the reader missed) it stays.
-  const found = findPassageMatches(solutionText, stemWords, arabicStemWords);
+  // for on the question either. The same when the option's own box holds it. Found anywhere else (an
+  // option box the reader missed) it stays.
+  const own = printedSentenceLines(solutionText, printed, stemWords);
+  const found = findPassageMatches(solutionText, stemWords, arabicStemWords).filter(m => m.passageEnd !== own[0]?.passageEnd);
   const startOf = (end: number) => Math.min(...found.filter(o => o.passageEnd === end).map(o => o.sourceStart));
   const optionsOwn = (m: PassageMatch) => !!optionReadAt(solutionText, startOf(m.passageEnd));
   const passageWords = new Set(found.filter(m => !optionsOwn(m)).flatMap(m => m.matchedWords));
-  const onPassage = new Set(found.filter(m => optionsOwn(m) && m.matchedWords.some(w => passageWords.has(w))).map(m => m.passageEnd));
+  const inItsOption = (m: PassageMatch) => {
+    const from = startOf(m.passageEnd), option = options.find(o => o.id === `option-${optionReadAt(solutionText, from)?.toLowerCase()}`);
+    return !!option && isOptionText(solutionText.slice(from, m.passageEnd), option);
+  };
+  const onPassage = new Set(found.filter(m => optionsOwn(m) && (inItsOption(m) || m.matchedWords.some(w => passageWords.has(w)))).map(m => m.passageEnd));
   const passageMatches = found.filter(m => !onPassage.has(m.passageEnd));
   // Without a passage, the question's own sentence read first is drawn like one: line by line, and
   // its words are not looked for again inside it.
-  const stem = found.length ? [] : stemSentenceLines(solutionText, root, stemWords, arabicStemWords, options).filter(m => !suppressed.has(m.region.id));
+  const stem = (printed.length || found.length ? own : stemSentenceLines(solutionText, root, stemWords, arabicStemWords, options))
+    .filter(m => !suppressed.has(m.region.id));
   passageMatches.push(...stem);
   const passageRanges = [...new Set(found.map(m => m.passageEnd))].map(end => [startOf(end), end] as const);
   if (stem.length) passageRanges.push([stem[0].sourceStart, stem[0].passageEnd]);

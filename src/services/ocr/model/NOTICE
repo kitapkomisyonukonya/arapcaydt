@@ -1,0 +1,4 @@
+satir-okuyucu.onnx
+Based on PaddleOCR's arabic_PP-OCRv5_mobile_rec (Copyright PaddlePaddle Authors, Apache License 2.0,
+https://www.apache.org/licenses/LICENSE-2.0). Changed: trained further on the commission's own question
+slides, limited to the letters they use, weights stored as int8.

@@ -194,3 +194,13 @@ test('an option read aloud is only framed, never underlined in the option (teach
   const { arabicMatches } = planArabicMarks(solution, wordsOutside(words, [option]), [], new Set(), [option]);
   assert.deepEqual(arabicMatches, []);
 });
+
+test('an option\'s own sentence is not underlined on the passage lines that resemble it', async () => {
+  const { planArabicMarks } = await import('../src/services/pipeline/arabicMarks');
+  const passage = ['منها صور حيوانات كثيرة على تشييد منشآت', 'بناء المنشآت الضخمة لم يبدأ إلا بعد استقرار الإنسان في', 'القرى الزراعية. ويرجح بعضهم أن الحاجة إلى تنظيم'].flatMap((l, k) => line(l, .92, .6 + k * .05));
+  const option = { id: 'option-c', label: 'C', type: 'option-c', x: .2, y: .6, width: .3, height: .1,
+    content: 'C) أن قدرتهم على تشييد منشآت ضخمة لم تكن مرتبطة باستقرارهم في قرى زراعية' } as never;
+  const solution = 'C) أَنَّ قُدْرَتَهُمْ عَلَى تَشْيِيدِ مُنْشَآتٍ ضَخْمَةٍ لَمْ تَكُنْ مُرْتَبِطَةً بِاسْتِقْرَارِهِمْ فِي قُرًى زِرَاعِيَّةٍ — Olur.';
+  assert.notDeepEqual(planArabicMarks(solution, passage).arabicMatches, [], 'without the option\'s box it stays');
+  assert.deepEqual(planArabicMarks(solution, passage, [], new Set(), [option]).arabicMatches, []);
+});

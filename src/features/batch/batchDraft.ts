@@ -20,6 +20,8 @@ export interface BatchDraft {
   opening?: boolean;
   exportVideo: boolean;
   asZip: boolean;
+  /** Files without a number are matched in the order of their names. */
+  inOrder?: boolean;
   rows: Record<number, BatchRowState>;
 }
 
@@ -92,18 +94,19 @@ function stableJson(value: unknown): string {
 export async function refreshEditedVideos(
   list: Record<number, BatchVideo>,
   deps: { load(id: string): Promise<QuestionProject | null>; render(project: QuestionProject, number: number): Promise<Blob> },
-): Promise<{ videos: Record<number, BatchVideo>; redrawn: number[] }> {
+): Promise<{ videos: Record<number, BatchVideo>; redrawn: number[]; projects: QuestionProject[] }> {
   const videos = { ...list };
-  const redrawn: number[] = [];
+  const redrawn: number[] = [], projects: QuestionProject[] = [];
   for (const [key, video] of Object.entries(list).sort((a, b) => Number(a[0]) - Number(b[0]))) {
     if (!video.projectId) continue;
     const project = await deps.load(video.projectId);
     if (!project) continue;
+    projects.push(project);
     const source = videoSource(project);
     if (source === video.source) continue;
     const number = Number(key);
     videos[number] = { ...video, blob: await deps.render(project, number), source };
     redrawn.push(number);
   }
-  return { videos, redrawn };
+  return { videos, redrawn, projects };
 }

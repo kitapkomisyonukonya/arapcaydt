@@ -20,6 +20,7 @@ export function MarksCheckStep({ videoGenerated, currentProject }: MarksCheckSte
         <p className="text-sm text-[#787670]">
           {currentProject.videoConfig.ocrEngine === 'vision'
             ? 'Görsel Google Vision ile okundu.'
+            : currentProject.videoConfig.ocrEngine === 'line' ? 'Görsel stüdyonun kendi okuyucusuyla okundu.'
             : `Görsel tarayıcıdaki okuyucuyla okundu${currentProject.videoConfig.ocrNote ? ` (${currentProject.videoConfig.ocrNote})` : ''}.`}
           {currentProject.videoConfig.passageNote && <> {currentProject.videoConfig.passageNote}</>}
         </p>

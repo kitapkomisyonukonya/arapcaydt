@@ -8,8 +8,10 @@ import { parseSolutionSemantics } from '../analysis/solutionParser';
 import { alignEventsWithNarration, alignSolutionNarration } from '../analysis/timelineAligner';
 import { OCRProgress, OCRResult } from '../ocr/ocrTypes';
 import { learnTemplate, matchProfile, stripTemplateWords } from '../ocr/templateProfile';
-import { imageGray, imageSignature, loadTemplateProfiles, saveTemplateProfiles } from '../ocr/templateStore';
+import { imagePixels, imageSignature, loadTemplateProfiles, saveTemplateProfiles, toGray } from '../ocr/templateStore';
 import { fitOptionsToInk } from '../ocr/optionInk';
+import { SLIDE_WIDTH, placeOnSlide, readingOnSlide, slideSentenceLines } from '../ocr/readySlide';
+import { findQuestion } from '../ocr/questionPage';
 
 export interface LocalPipelineProgress {
   stage: 'ocr' | 'detect_layout' | 'arabic_matching' | 'semantic_parsing' | 'timeline_align' | 'completed';
@@ -40,7 +42,7 @@ export interface LocalPipelineResult {
   captions: VideoCaption[];
   timingQuality: 'word-aligned' | 'anchored' | 'approximate';
   warnings: string[];
-  ocrEngine?: 'vision' | 'tesseract';
+  ocrEngine?: 'vision' | 'tesseract' | 'line';
   ocrNote?: string;
   passageNote?: string;
   /** Google Vision's reading to keep with the question (read again only for a new picture). */
@@ -93,6 +95,10 @@ export class LocalVideoPipeline {
       message: 'Soru metni ve şıklar okunuyor...',
     });
 
+    // The commission's slides and question pages are known by their print; where the question, its
+    // options and its answer are comes from there.
+    const slide = await findQuestion(imageUrl);
+    const pixels = slide ? null : await imagePixels(imageUrl, SLIDE_WIDTH);
     // Fixed template text (header, instruction box, footer) learned from earlier slides is ignored.
     const signature = await imageSignature(imageUrl);
     const templates = loadTemplateProfiles();
@@ -103,7 +109,7 @@ export class LocalVideoPipeline {
         progress: Math.max(10, Math.min(40, Math.round(10 + p.progress * 0.3))),
         message: p.message,
       });
-    }, params.visionReading);
+    }, params.visionReading, slide);
 
     onProgress?.({
       stage: 'detect_layout',
@@ -111,11 +117,11 @@ export class LocalVideoPipeline {
       message: 'YDT Arapça şık konumları ve soru kökü tespit ediliyor...',
     });
 
-    const ocrResult = stripTemplateWords(dropAnswerBadge(rawOcr), template);
+    const ocrResult = slide ? readingOnSlide(rawOcr, slide) : stripTemplateWords(dropAnswerBadge(rawOcr), template);
     const layout = detectYdtQuestionRegions(ocrResult);
+    if (slide) placeOnSlide(layout.regions, slide, ocrResult.words);
     // Where each option's print ends on the picture, not only where its reading ends.
-    const gray = await imageGray(imageUrl, 1200);
-    if (gray) fitOptionsToInk(layout.regions, gray, ocrResult.words);
+    else if (pixels) fitOptionsToInk(layout.regions, toGray(pixels), ocrResult.words);
     const manual = (params.existingRegions || []).filter(r => r.manuallyAdjusted);
     const suppressed = new Set(params.suppressedRegionIds || []);
     const finalRegions: AnnotationRegion[] = layout.regions.filter(r => !suppressed.has(r.id));
@@ -134,7 +140,7 @@ export class LocalVideoPipeline {
       else finalRegions.push({ ...region, id });
     }
     const detectedOptions = ['A', 'B', 'C', 'D', 'E'].filter(letter => finalRegions.some(r => r.id === `option-${letter.toLowerCase()}`));
-    if (signature && detectedOptions.length >= 4)
+    if (signature && !slide && detectedOptions.length >= 4)
       saveTemplateProfiles(learnTemplate(templates, signature, rawOcr.words, finalRegions));
 
 
@@ -147,7 +153,7 @@ export class LocalVideoPipeline {
     const options = finalRegions.filter(r => r.type.startsWith('option'));
     const stemWords = wordsOutside(ocrResult.words, options);
     const { passageMatches, arabicMatches } = planArabicMarks(solutionText, stemWords, ocrResult.arabicStemWords, suppressed, options,
-      layout.regions.find(r => r.id === 'question-root'));
+      layout.regions.find(r => r.id === 'question-root'), slide && rawOcr.engine === 'line' ? slideSentenceLines(slide) : []);
     const passages = findPassages(solutionText);
     // A long Arabic sentence read as an option ("A) …") is shown by the option's frame: it is not a passage to find.
     const readInOption = (p: typeof passages[number]) => !!optionReadAt(solutionText, p[0].from);
@@ -188,7 +194,8 @@ export class LocalVideoPipeline {
       message: 'Şık eleme, doğru cevap ve vurgu adımları çıkarılıyor...',
     });
 
-    const parseResult = parseSolutionSemantics(solutionText, finalRegions, arabicMatches, params.correctAnswer);
+    const parseResult = parseSolutionSemantics(solutionText, finalRegions, arabicMatches,
+      params.correctAnswer ?? slide?.options.find(o => o.highlighted)?.letter);
 
     onProgress?.({
       stage: 'timeline_align',

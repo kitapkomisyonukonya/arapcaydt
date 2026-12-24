@@ -6,6 +6,9 @@ import { columnCrops, emptyOptionCrops, missingMarkerCrops } from './markerRecov
 import { detectYdtQuestionRegions } from './ydtQuestionDetector';
 import { readWithVision } from './cloudOcr';
 import { OWN_ARABIC, STOCK_ARABIC, arabicConfidence, preferStockArabic } from './modelChoice';
+import { placeOnSlide, slideLabels, slideText, type ReadySlide } from './readySlide';
+import { findQuestion } from './questionPage';
+import { loadLineReader, readSlide } from './lineReader';
 
 const OCR_MODEL_PATH = '/tessdata';
 const OCR_MODEL_CACHE = 'tessdata-2026-10-02';
@@ -33,10 +36,11 @@ class LocalOcrService {
   private progressListener?: (progress: OCRProgress) => void;
 
   /**
-   * Starts downloading/initialising the OCR models in the background so the
-   * teacher's first "İşaretleri hazırla" does not wait for them. Safe to call often.
+   * Starts downloading/initialising the reader this picture needs in the background, so the
+   * teacher's first "İşaretleri hazırla" does not wait for it. Safe to call often.
    */
-  public warmUp(): void {
+  public async warmUp(imageUrl: string): Promise<void> {
+    if (await findQuestion(imageUrl)) { void loadLineReader().catch(() => { /* the real scan falls back */ }); return; }
     void this.getWorker().catch(() => { /* the real scan reports errors */ });
     void this.getStockWorker();
   }
@@ -215,9 +219,18 @@ class LocalOcrService {
     onProgress?: (progress: OCRProgress) => void,
     /** Google Vision's earlier reading of this question, used again if the picture is the same. */
     saved?: OCRResult['visionReading'],
+    /** The ready slide the picture is made on: only its own text is read, its letters are known. */
+    slide?: ReadySlide | null,
   ): Promise<OCRResult> {
     if (!imageUrl) {
       throw new Error('Geçerli bir soru görseli bulunamadı.');
+    }
+
+    // The ready slide is read by our own line reader, which knows its print; the page readers stay for the rest.
+    if (slide) {
+      try {
+        return await readSlide(imageUrl, slide, (done, all) => onProgress?.({ status: 'recognizing', progress: Math.round(100 * done / all), message: `Slayt okunuyor (${done + 1} / ${all} satır)...` }));
+      } catch (error) { console.warn('Satır okuyucu açılamadı; sayfa okuyucusu kullanılıyor.', error); }
     }
 
     // Google Vision (on the server) reads printed Arabic best; the in-browser reader is the fallback.
@@ -241,7 +254,7 @@ class LocalOcrService {
     });
 
     // Read a cleaned, enlarged copy (see prepareImage); boxes are scaled back below.
-    const prepared = await prepareForReading(imageUrl, imgWidth, imgHeight);
+    const prepared = await prepareForReading(imageUrl, imgWidth, imgHeight, slide ? slideText(slide) : undefined);
     const scale = prepared?.scale ?? 1;
     // Tesseract v6/v7: text is on by default, blocks must be explicitly enabled.
     const image = prepared?.image ?? imageUrl;
@@ -317,39 +330,14 @@ class LocalOcrService {
     {
       // Latin labels and Arabic text need different recognition contexts.
       // Always cross-check labels: five detections can still contain a bad box.
-      onProgress?.({ status: 'recognizing', progress: 98, message: 'Şık harfleri ayrı bir taramayla kontrol ediliyor...' });
+      if (!slide) onProgress?.({ status: 'recognizing', progress: 98, message: 'Şık harfleri ayrı bir taramayla kontrol ediliyor...' });
       try {
-        await worker.reinitialize('eng');
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-        const labels = await worker.recognize(imageUrl, {}, { text: true, blocks: true });
-        const markers: OCRWord[] = [];
-        for (const block of labels.data.blocks || []) for (const paragraph of block.paragraphs || [])
-          for (const line of paragraph.lines || []) for (const raw of line.words || []) {
-            const word = this.toOcrWord(raw, imgWidth, imgHeight);
-            if (word && word.confidence >= 55 && /^[([]?[A-E][)\].:]$/.test(word.text.trim())) markers.push(word);
-          }
-        for(const crop of missingMarkerCrops(markers,imgWidth,imgHeight)){
-          await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_LINE});
-          const retry=await worker.recognize(imageUrl,{rectangle:crop.rectangle},{text:true,blocks:true});
-          for(const block of retry.data.blocks||[]) for(const paragraph of block.paragraphs||[])
-            for(const line of paragraph.lines||[]) for(const raw of line.words||[]){
-              const word=this.toOcrWord(raw,imgWidth,imgHeight);
-              if(word&&word.confidence>=65&&new RegExp(`^${crop.letter}[)\\].:]$`).test(word.text.trim()))markers.push(word);
-            }
-        }
-        for (const crop of columnCrops(markers, imgWidth, imgHeight)) {
-          await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-          const retry = await worker.recognize(imageUrl, { rectangle: crop.rectangle }, { text: true, blocks: true });
-          for (const block of retry.data.blocks || []) for (const paragraph of block.paragraphs || [])
-            for (const line of paragraph.lines || []) for (const raw of line.words || []) {
-              const word = this.toOcrWord(raw, imgWidth, imgHeight);
-              if (word && word.confidence >= 65 && new RegExp(`^[([]?${crop.letter}[)\\].:]$`).test(word.text.trim())) markers.push(word);
-            }
-        }
-        output.optionMarkers = markers;
+        output.optionMarkers = slide ? slideLabels(slide, output) : await this.readLabels(worker, imageUrl, imgWidth, imgHeight);
         // Turkish/English models sometimes read Arabic words as Latin gibberish.
         // Re-read just the stem in Arabic, keeping the option geometry unchanged.
-        const root = detectYdtQuestionRegions(output).questionPromptRegion;
+        const layout = detectYdtQuestionRegions(output).regions;
+        if (slide) placeOnSlide(layout, slide, output.words);
+        const root = layout.find(r => r.id === 'question-root');
         if (root) {
           await worker.reinitialize(arabic);
           const stemLines = groupOcrWordsIntoLines(output.words.filter(w =>
@@ -371,7 +359,7 @@ class LocalOcrService {
           output.arabicStemWords = stemWords;
         }
         // A short option the page reading skipped is read again beside its label, by itself.
-        const crops = emptyOptionCrops(detectYdtQuestionRegions(output).regions, imgWidth, imgHeight, output.words);
+        const crops = slide ? [] : emptyOptionCrops(detectYdtQuestionRegions(output).regions, imgWidth, imgHeight, output.words);
         if (crops.length) {
           if (!root) await worker.reinitialize(arabic);
           for (const crop of crops) {
@@ -399,6 +387,38 @@ class LocalOcrService {
       }
     }
     return output;
+  }
+
+  /** The option letters, read apart with the Latin model. */
+  private async readLabels(worker: Worker, imageUrl: string, imgWidth: number, imgHeight: number): Promise<OCRWord[]> {
+    const markers: OCRWord[] = [];
+    await worker.reinitialize('eng');
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    const labels = await worker.recognize(imageUrl, {}, { text: true, blocks: true });
+    for (const block of labels.data.blocks || []) for (const paragraph of block.paragraphs || [])
+      for (const line of paragraph.lines || []) for (const raw of line.words || []) {
+        const word = this.toOcrWord(raw, imgWidth, imgHeight);
+        if (word && word.confidence >= 55 && /^[([]?[A-E][)\].:]$/.test(word.text.trim())) markers.push(word);
+      }
+    for(const crop of missingMarkerCrops(markers,imgWidth,imgHeight)){
+      await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_LINE});
+      const retry=await worker.recognize(imageUrl,{rectangle:crop.rectangle},{text:true,blocks:true});
+      for(const block of retry.data.blocks||[]) for(const paragraph of block.paragraphs||[])
+        for(const line of paragraph.lines||[]) for(const raw of line.words||[]){
+          const word=this.toOcrWord(raw,imgWidth,imgHeight);
+          if(word&&word.confidence>=65&&new RegExp(`^${crop.letter}[)\\].:]$`).test(word.text.trim()))markers.push(word);
+        }
+    }
+    for (const crop of columnCrops(markers, imgWidth, imgHeight)) {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+      const retry = await worker.recognize(imageUrl, { rectangle: crop.rectangle }, { text: true, blocks: true });
+      for (const block of retry.data.blocks || []) for (const paragraph of block.paragraphs || [])
+        for (const line of paragraph.lines || []) for (const raw of line.words || []) {
+          const word = this.toOcrWord(raw, imgWidth, imgHeight);
+          if (word && word.confidence >= 65 && new RegExp(`^[([]?${crop.letter}[)\\].:]$`).test(word.text.trim())) markers.push(word);
+        }
+    }
+    return markers;
   }
 
   public async terminate(): Promise<void> {

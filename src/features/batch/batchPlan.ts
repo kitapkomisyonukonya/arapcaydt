@@ -52,8 +52,10 @@ export interface BatchItem<F extends BatchFileRef = BatchFileRef> {
 
 const OPTION_REGIONS: AnnotationRegion[] = ['a', 'b', 'c', 'd', 'e'].map(l => ({ id: `option-${l}`, type: `option-${l}` as AnnotationRegion['type'], label: l.toUpperCase(), x: 0, y: 0, width: .1, height: .1 }));
 
-export function buildBatchPlan<F extends BatchFileRef>(images: F[], solutionDocument: string, audios: F[] = []): { items: BatchItem<F>[]; unmatched: string[] } {
+/** `inOrder`: files without a number take the questions that lack one, in the order of their names (screenshots). */
+export function buildBatchPlan<F extends BatchFileRef>(images: F[], solutionDocument: string, audios: F[] = [], inOrder = false): { items: BatchItem<F>[]; unmatched: string[]; orderable: boolean } {
   const unmatched: string[] = [];
+  const unnumbered = { image: [] as F[], audio: [] as F[] };
   const byNumber = new Map<number, BatchItem<F>>();
   const item = (n: number) => {
     if (!byNumber.has(n)) byNumber.set(n, { number: n, problems: [], notes: [] });
@@ -62,7 +64,7 @@ export function buildBatchPlan<F extends BatchFileRef>(images: F[], solutionDocu
   const place = (files: F[], key: 'image' | 'audio', kind: string) => {
     for (const file of files) {
       const n = questionNumberFromFileName(file.name);
-      if (n === null) { unmatched.push(`${file.name}: dosya adında soru numarası bulunamadı`); continue; }
+      if (n === null) { unnumbered[key].push(file); continue; }
       const target = item(n);
       if (target[key]) { target.problems.push(`Aynı soru için iki ${kind}: ${target[key]!.name}, ${file.name}`); continue; }
       target[key] = file;
@@ -75,6 +77,14 @@ export function buildBatchPlan<F extends BatchFileRef>(images: F[], solutionDocu
     if (target.solution) { target.problems.push(`Metinde "Soru ${section.number}" iki kez geçiyor`); continue; }
     target.solution = section.text;
   }
+  let orderable = false;
+  for (const key of ['image', 'audio'] as const) {
+    const free = [...byNumber.values()].filter(it => it.solution && !it[key]).sort((a, b) => a.number - b.number);
+    const files = [...unnumbered[key]].sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+    orderable ||= files.length > 0 && free.length > 0;
+    if (inOrder) for (const it of free) { const file = files.shift(); if (!file) break; it[key] = file; it.notes.push(`${key === 'image' ? 'Görsel' : 'Ses'} sırayla eşleşti; doğru soru mu bakın`); }
+    unmatched.push(...files.map(file => `${file.name}: dosya adında soru numarası bulunamadı`));
+  }
   for (const it of byNumber.values()) {
     if (!it.image) it.problems.push('Görsel yok');
     if (!it.solution) it.problems.push('Çözüm metni yok');
@@ -85,5 +95,5 @@ export function buildBatchPlan<F extends BatchFileRef>(images: F[], solutionDocu
       if (startsWithArabic(it.solution)) it.notes.push('Çözüm Arapça başlıyor; kısa bir Türkçe cümleyle başlatın, yoksa ses Türkçeyi de Arap aksanıyla okur');
     }
   }
-  return { items: [...byNumber.values()].sort((a, b) => a.number - b.number), unmatched };
+  return { items: [...byNumber.values()].sort((a, b) => a.number - b.number), unmatched, orderable };
 }

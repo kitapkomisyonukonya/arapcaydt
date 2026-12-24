@@ -143,17 +143,18 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
   }, [currentProject?.id]);
 
   // OCR models download while the teacher writes the solution, not when they press "İşaretleri hazırla".
-  const needsOcrSoon = Boolean(currentProject?.imageUrl) && !hasAnimationPlan(currentProject);
+  const imageUrl = currentProject?.imageUrl || '';
+  const needsOcrSoon = Boolean(imageUrl) && !hasAnimationPlan(currentProject);
   useEffect(() => {
     if (!needsOcrSoon) return;
     // Safari has no idle callback.
     const idle = typeof window.requestIdleCallback === 'function';
-    const handle = idle ? window.requestIdleCallback(() => localOcrService.warmUp(), { timeout: 4000 }) : window.setTimeout(() => localOcrService.warmUp(), 1500);
+    const handle = idle ? window.requestIdleCallback(() => void localOcrService.warmUp(imageUrl), { timeout: 4000 }) : window.setTimeout(() => void localOcrService.warmUp(imageUrl), 1500);
     return () => {
       if (idle) window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
-  }, [needsOcrSoon]);
+  }, [needsOcrSoon, imageUrl]);
 
 
   // Leaving while audio or an MP4 is being prepared would silently drop that work.

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { freshAssetUrl } from '../features/projects/cloudProjectRepository';
-import { Plus, Copy, Trash, ArrowRight, MagnifyingGlass, ArrowCounterClockwise, FileZip, FolderSimple, Sparkle, X, PlayCircle, Tag, FileXls } from '@phosphor-icons/react';
+import { Plus, Copy, Trash, ArrowRight, MagnifyingGlass, ArrowCounterClockwise, FileZip, FolderSimple, Sparkle, X, PlayCircle, Tag, FileXls, DownloadSimple } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useProjects } from '../features/projects/ProjectContext';
 import { QUESTION_CATEGORIES, getCategoryLabel } from '../config/categories';
@@ -126,6 +126,21 @@ export function QuestionsPage({ onSelectProject, onNewQuestion, onNavigate }: Pr
       confirmLabel: 'Kalıcı olarak sil', danger: true,
     })) return;
     await run('delete', async () => countNote(await deleteForever(ids), ids.length, 'kalıcı olarak silindi'));
+  };
+  /** The chosen questions' MP4s, drawn one by one in this browser, as one ZIP with their list. */
+  const videosStop = useRef<AbortController | null>(null);
+  const downloadVideos = async (ids: string[]) => {
+    if (!await confirm({
+      title: `${ids.length} sorunun videosu hazırlansın mı?`,
+      message: 'Her video yaklaşık bir dakika sürer; hepsi bitince tek ZIP dosyası iner. Bitene kadar bu sekmeyi açık tutun. Sesi ya da işaretleri hazır olmayan sorular atlanır.',
+      confirmLabel: 'Hazırla',
+    })) return;
+    const stop = videosStop.current = new AbortController();
+    await run('video:', async () => {
+      const { downloadVideosZip } = await import('../features/video/downloadVideosZip');
+      const { done, skipped } = await downloadVideosZip(ids, (number, percent) => setBusy(`video:${number}/${ids.length} · %${percent}`), stop.signal);
+      return `${done} video indirildi.${skipped.length ? ` Hazır olmadığı için atlanan: ${skipped.join(', ')}.` : ''}`;
+    });
   };
   const backupChosen = (ids: string[]) => run('backup', async () => {
     const count = await downloadBackup(ids, p => setBusy(`backup:${p.done}/${p.total}`));
@@ -410,6 +425,12 @@ export function QuestionsPage({ onSelectProject, onNewQuestion, onNavigate }: Pr
                 title="Seçilen soruların videolarını listedeki sırayla arka arkaya oynatır; hatalı olanları işaretlersiniz">
                 <PlayCircle size={18} /> Arka arkaya izle
               </button>
+              {busy.startsWith('video:')
+                ? <button onClick={() => videosStop.current?.abort()} title="Durdurmak için tıklayın"><DownloadSimple size={18} /> Video {busy.slice(6)} · Durdur</button>
+                : <button disabled={!!busy || marksRunning} onClick={() => void downloadVideos(visibleChosen)}
+                    title="Seçilen soruların MP4 videolarını hazırlar, tek ZIP dosyası olarak indirir">
+                    <DownloadSimple size={18} /> Videolarını indir (ZIP)
+                  </button>}
               <button disabled={!!busy} onClick={() => { setCollectionName(''); setCollectionFor(visibleChosen); }}>
                 <FolderSimple size={18} /> Koleksiyona taşı
               </button>

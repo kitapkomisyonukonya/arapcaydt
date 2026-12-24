@@ -24,8 +24,8 @@ export interface OCRLine {
 }
 
 export interface OCRResult {
-  /** Which reader read the picture. */
-  engine?: 'vision' | 'tesseract';
+  /** Which reader read the picture ('line': our own line reader, on the ready slide). */
+  engine?: 'vision' | 'tesseract' | 'line';
   /** Why Google Vision was not used (shown to the teacher), when it was tried. */
   cloudIssue?: string;
   /** Google Vision's reading to keep with the question (its picture's key and the page). */

@@ -8,6 +8,36 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-25',
+    date: '25 Aralık 2026',
+    title: 'İşaretler çok daha doğru ve hızlı',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Arapça soruları artık stüdyonun sizin sorularınızla eğitilmiş kendi okuyucusu okuyor. Harekeli yazıyı, parçayı ve şıkları neredeyse hatasız okur; işaretler birkaç saniyede hazır olur.', help: 'isaretler' },
+          { text: 'Hazır slaytlarda, çıkmış sorularda ve denemelerde şık kutuları görseldeki yerine oturur: şıklar alt alta, yan yana ya da parçanın yanında olsa da kutu şıkkın bütün yazısını kapsar.', help: 'isaretler' },
+          { text: 'Sorunun cümlesi ve parçadan okuduğunuz bölüm, okunurken satır satır ve tam yerinden çizilir. Eski sorularda denemek için **İşaretleri yeniden hazırla**’ya basın.', help: 'isaretler' },
+        ],
+      },
+      {
+        title: 'Toplu üretim',
+        items: [
+          { text: 'Bütün klasörü ya da bir ZIP dosyasını tek seferde bırakabilirsiniz: görseller, MP3’ler ve çözüm dosyası kendi kutusuna gider. Sonradan eklediğiniz dosyalar öncekilerin yanına eklenir.', help: 'toplu-uretim' },
+          { text: 'Çözümleri **Word** dosyasından (.docx) alabilirsiniz; kopyalayıp yapıştırmanız gerekmez.', help: 'toplu-uretim' },
+          { text: 'Dosya adlarında soru numarası yoksa bir kutucukla dosyaları adlarının sırasıyla eşleştirebilirsiniz.', help: 'toplu-uretim' },
+          { text: 'Hazırlanan soruları indirmeden önce **Arka arkaya izle** ile sırayla izleyebilirsiniz. İnen ZIP’in içinde videoların başlık, konu, cevap ve süre listesi de var.', help: 'toplu-uretim' },
+        ],
+      },
+      {
+        title: 'Sorularım',
+        items: [
+          { text: 'Soruları seçip **Videolarını indir (ZIP)**’e basarsanız hepsinin videosu tek dosyada iner; soruları tek tek açmanız gerekmez.', help: 'soru-listesi' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-24',
     date: '24 Aralık 2026',
     title: 'Şıkların altı çizilmiyor',

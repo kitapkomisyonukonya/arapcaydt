@@ -212,7 +212,7 @@ export interface VideoConfig {
   warnings?: string[];
   suppressedRegionIds?: string[];
   /** Which reader read the question picture, and why Google Vision was not used (if tried). */
-  ocrEngine?: 'vision' | 'tesseract';
+  ocrEngine?: 'vision' | 'tesseract' | 'line';
   ocrNote?: string;
   /**
    * Google Vision's reading of this question's picture, kept so preparing the marks again reads

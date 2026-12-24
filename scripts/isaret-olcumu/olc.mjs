@@ -5,7 +5,7 @@
  * compared with the teacher's saved marks: option boxes the teacher had to move, underlines the
  * teacher drew by hand (missed) and underlines the teacher removed (extra).
  *
- *   npm run isaret:olc -- [--etiket ad] [--kategori cikmis-soru] [--gun 2026-10-03] [--onceki ad] [--klasor yol]
+ *   npm run isaret:olc -- [--etiket ad] [--kategori cikmis-soru] [--gun 2026-10-03] [--onceki ad] [--klasor yol] [--paralel 4]
  *
  * Questions come from /api/admin/monitor (MONITOR_TOKEN as a Bearer token, or a proxy that adds it;
  * MONITOR_URL overrides the site). Questions and pictures are kept in the folder (default
@@ -31,7 +31,8 @@ for (const d of ['sorular', 'resimler', `sonuc-${label}`]) fs.mkdirSync(path.joi
 /** curl, so the environment's proxy settings apply. */
 const get = (query, file) => {
   const auth = process.env.MONITOR_TOKEN ? ['-H', `Authorization: Bearer ${process.env.MONITOR_TOKEN}`] : [];
-  const out = execFileSync('curl', ['-sS', '-f', ...auth, `${site}/api/admin/monitor?${query}`, ...(file ? ['-o', file] : [])], { maxBuffer: 64 << 20 });
+  // The question list reads a lot and sometimes times out on the server: asked again after a pause.
+  const out = execFileSync('curl', ['-sS', '-f', '--retry', '8', '--retry-all-errors', '--retry-delay', '10', ...auth, `${site}/api/admin/monitor?${query}`, ...(file ? ['-o', file] : [])], { maxBuffer: 64 << 20 });
   return file ? null : JSON.parse(out.toString());
 };
 
@@ -54,27 +55,34 @@ const server = await createServer({ root, configFile: path.join(root, 'vite.conf
 await server.listen();
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-const page = await browser.newPage();
-await page.route('**/api/**', route => route.fulfill({ status: 503, json: { error: 'ölçümde kapalı' } }));
-await page.route('**/__soru/*', route => route.fulfill({ body: fs.readFileSync(path.join(dir, 'resimler', route.request().url().split('/__soru/')[1])) }));
-// The reader's engine files come from the installed package, not from the CDN.
-await page.route('https://cdn.jsdelivr.net/**', route => {
-  const name = new URL(route.request().url()).pathname.split('/').pop();
-  const file = [path.join(root, 'node_modules/tesseract.js/dist', name), path.join(root, 'node_modules/tesseract.js-core', name)].find(f => fs.existsSync(f));
-  return file ? route.fulfill({ body: fs.readFileSync(file), contentType: name.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }) : route.abort();
-});
-await page.goto('http://localhost:5298/scripts/isaret-olcumu/index.html');
-await page.waitForFunction(() => window.ready, null, { timeout: 120000 });
-for (const [i, q] of questions.entries()) {
-  const file = path.join(dir, `sonuc-${label}`, `${q.id}.json`);
-  if (fs.existsSync(file)) continue;
-  try {
-    const out = await page.evaluate(q => window.prepareMarks(q), { imageUrl: `/__soru/${q.id}`, solutionText: q.solutionText,
-      correctAnswer: q.correctAnswer, words: q.words, duration: q.duration, narrationType: q.narrationType });
-    fs.writeFileSync(file, JSON.stringify(out));
-  } catch (e) { console.warn(`  ${q.id}: ${String(e).slice(0, 200)}`); }
-  if ((i + 1) % 20 === 0) console.log(`  ${i + 1} / ${questions.length}`);
+let done = 0;
+/** Every n-th question in a browser of its own (each learns the slide templates from its own questions). */
+async function measure(share) {
+  const page = await (await browser.newContext()).newPage();
+  await page.route('**/api/**', route => route.fulfill({ status: 503, json: { error: 'ölçümde kapalı' } }));
+  await page.route('**/__soru/*', route => route.fulfill({ body: fs.readFileSync(path.join(dir, 'resimler', route.request().url().split('/__soru/')[1])) }));
+  // The reader's engine files come from the installed package, not from the CDN.
+  await page.route('https://cdn.jsdelivr.net/**', route => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    const file = [path.join(root, 'node_modules/tesseract.js/dist', name), path.join(root, 'node_modules/tesseract.js-core', name)].find(f => fs.existsSync(f));
+    return file ? route.fulfill({ body: fs.readFileSync(file), contentType: name.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }) : route.abort();
+  });
+  await page.goto('http://localhost:5298/scripts/isaret-olcumu/index.html');
+  await page.waitForFunction(() => window.ready, null, { timeout: 120000 });
+  for (const q of share) {
+    const file = path.join(dir, `sonuc-${label}`, `${q.id}.json`);
+    if (!fs.existsSync(file)) {
+      try {
+        const out = await page.evaluate(q => window.prepareMarks(q), { imageUrl: `/__soru/${q.id}`, solutionText: q.solutionText,
+          correctAnswer: q.correctAnswer, words: q.words, duration: q.duration, narrationType: q.narrationType });
+        fs.writeFileSync(file, JSON.stringify(out));
+      } catch (e) { console.warn(`  ${q.id}: ${String(e).slice(0, 200)}`); }
+    }
+    if (++done % 20 === 0) console.log(`  ${done} / ${questions.length}`);
+  }
 }
+const parts = Math.max(1, Number(arg('paralel', 1)));
+await Promise.all(Array.from({ length: parts }, (_, k) => measure(questions.filter((_, i) => i % parts === k))));
 await browser.close();
 await server.close();
 

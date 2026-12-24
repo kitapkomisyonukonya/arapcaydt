@@ -28,6 +28,6 @@ export async function prepareOne(project: QuestionProject, run: (params: ReturnT
   const next = { ...project, ...applyPipelineResult(project, result) };
   const { level, items } = assessReadiness(next);
   const open = items.find(i => i.status !== 'ok')?.label;
-  const reader = result.ocrEngine === 'vision' ? '' : 'Görsel tarayıcıdaki okuyucuyla okundu.';
+  const reader = result.ocrEngine !== 'tesseract' ? '' : 'Görsel tarayıcıdaki okuyucuyla okundu.';
   return { project: next, row: { state: level, note: [open, reader].filter(Boolean).join(' ') || undefined } };
 }

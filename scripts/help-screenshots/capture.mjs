@@ -39,6 +39,8 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'tr-TR' });
 // The first-run tour stays closed; its pictures are these screenshots.
 await context.addInitScript(() => { try { localStorage.setItem('studio-guide-seen:teacher-1', 'yes'); } catch {} });
+// Teachers' Chrome makes MP4s; this Chromium has no such encoder and would show the "cannot make videos" band.
+await context.addInitScript(() => { for (const encoder of [window.VideoEncoder, window.AudioEncoder]) if (encoder) encoder.isConfigSupported = async () => ({ supported: true }); });
 const audio = wav(52.4), image = fs.readFileSync(path.join(root, 'public/landing/soru3.webp'));
 await context.route('**/api/**', route => route.fulfill({ json: {} }));
 await context.route('**/api/elevenlabs/status', route => route.fulfill({ json: { configured: true, mode: 'live', message: 'Hazır', voiceReady: true, gemini: { configured: true } } }));

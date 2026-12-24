@@ -6,6 +6,8 @@ interface FileDropProps {
   hint?: string;
   /** Same format as the input's accept attribute: ".mp3,audio/mpeg,image/png". */
   accept: string;
+  /** What may be dropped here besides `accept` (the page sorts it by kind); same format. */
+  dropAccept?: string;
   multiple?: boolean;
   disabled?: boolean;
   files: File[];
@@ -20,21 +22,40 @@ export function acceptsFile(file: { name: string; type: string }, accept: string
     rule.startsWith('.') ? name.endsWith(rule) : rule.endsWith('/*') ? type.startsWith(rule.slice(0, -1)) : type === rule);
 }
 
+/** Every file dropped, the ones inside dropped folders too. */
+async function droppedFiles(data: DataTransfer): Promise<File[]> {
+  // The entries must be taken before the first await: the browser empties the list after the event.
+  const entries = Array.from(data.items || []).map(item => item.webkitGetAsEntry?.()).filter(e => !!e);
+  const plain = Array.from(data.files);
+  if (!entries.some(e => e.isDirectory)) return plain;
+  const read = async (entry: FileSystemEntry): Promise<File[]> => {
+    if (entry.isFile) return [await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject))];
+    const reader = (entry as FileSystemDirectoryEntry).createReader(), all: FileSystemEntry[] = [];
+    // A folder is read in portions of a hundred.
+    for (;;) {
+      const part = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!part.length) break;
+      all.push(...part);
+    }
+    return (await Promise.all(all.map(read))).flat();
+  };
+  return (await Promise.all(entries.map(read))).flat().filter(f => !f.name.startsWith('.'));
+}
+
 /**
  * A Turkish file picker: drop files or click to choose; shows what was picked and
  * why anything was left out (the browser's own input shows "Choose Files").
  */
-export function FileDrop({ label, hint, accept, multiple, disabled, files, onFiles, icon: Icon = UploadSimple }: FileDropProps) {
+export function FileDrop({ label, hint, accept, dropAccept, multiple, disabled, files, onFiles, icon: Icon = UploadSimple }: FileDropProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
 
-  const take = (list: FileList | null) => {
-    const all = Array.from(list || []);
-    const ok = all.filter(f => acceptsFile(f, accept));
+  const take = (all: File[], allowed = accept) => {
+    const ok = all.filter(f => acceptsFile(f, allowed));
     setRejected(all.filter(f => !ok.includes(f)).map(f => f.name));
-    if (ok.length) onFiles(multiple ? ok : ok.slice(0, 1));
+    if (ok.length) onFiles(multiple || dropAccept ? ok : ok.slice(0, 1));
   };
   const names = files.map(f => f.name);
 
@@ -45,7 +66,7 @@ export function FileDrop({ label, hint, accept, multiple, disabled, files, onFil
         htmlFor={id}
         onDragOver={e => { if (disabled) return; e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
-        onDrop={e => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files); }}
+        onDrop={e => { e.preventDefault(); setOver(false); if (!disabled) void droppedFiles(e.dataTransfer).then(all => take(all, dropAccept || accept)).catch(() => undefined); }}
         className={`flex items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors ${
           disabled ? 'opacity-60 cursor-not-allowed bg-[#FAF9F5]'
             : over ? 'border-[#8B1E2D] bg-[#F8EEEE] cursor-copy'
@@ -73,7 +94,7 @@ export function FileDrop({ label, hint, accept, multiple, disabled, files, onFil
         )}
       </label>
       <input ref={input} id={id} type="file" className="sr-only" accept={accept} multiple={multiple} disabled={disabled}
-        onChange={e => { take(e.target.files); e.target.value = ''; }} />
+        onChange={e => { take(Array.from(e.target.files || [])); e.target.value = ''; }} />
       {rejected.length > 0 && <p className="text-xs text-[#B45309]">Uygun olmayan türde olduğu için alınmadı: {rejected.join(', ')}</p>}
       {names.length > 0 && hint && <p className="text-xs text-[#787670]">{hint}</p>}
     </div>

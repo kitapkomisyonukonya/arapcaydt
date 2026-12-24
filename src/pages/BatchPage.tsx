@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freshAssetUrl } from '../features/projects/cloudProjectRepository';
 import type { LeaveGuard } from '../layouts/AppLayout';
-import { Stack, Play, Stop, PencilSimple, ImageSquare, MusicNotes, FileText, FileZip, DownloadSimple, Trash } from '@phosphor-icons/react';
+import { Stack, Play, PlayCircle, Stop, PencilSimple, ImageSquare, MusicNotes, FileText, FileZip, DownloadSimple, Trash } from '@phosphor-icons/react';
 import { FileDrop } from '../components/common/FileDrop';
 import { QUESTION_CATEGORIES, DEFAULT_CATEGORY_ID } from '../config/categories';
 import { STANDARD_VOICE_CONFIG } from '../config/voice';
 import { buildBatchPlan } from '../features/batch/batchPlan';
+import { BATCH_FILES, addFiles, readSolutionFiles, sortBatchFiles } from '../features/batch/batchFiles';
 import { runBatch, type BatchDeps, type BatchRowState } from '../features/batch/batchRunner';
 import { projectRepository } from '../features/projects/projectRepository';
 import { useProjects } from '../features/projects/ProjectContext';
+import { SequencePlayer } from '../features/projects/SequencePlayer';
+import { videoInfoCsv } from '../features/video/videoInfo';
 import { CollectionInput } from '../features/projects/CollectionInput';
 import { useAuth } from '../features/auth/AuthContext';
 import { newProjectDefaults } from '../features/settings/preferences';
@@ -58,6 +61,8 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   // Finished videos wait here; they come as one ZIP at the end only if the teacher asks. Otherwise nothing is
   // downloaded until the teacher has checked the questions and presses "Hepsini ZIP olarak indir" (or a row's MP4).
   const [asZip, setAsZip] = useState(true);
+  const [inOrder, setInOrder] = useState(false);
+  const [watching, setWatching] = useState<string[] | null>(null);
   const owner = user?.id || 'anon';
   const [videos, setVideos] = useState<Record<number, BatchVideo>>(() => batchVideoCache.get(owner) || {});
   const [preparing, setPreparing] = useState(false);
@@ -73,13 +78,13 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
       if (!live || !draft) return;
       setImages(draft.images || []); setAudios(draft.audios || []); setSolutions(draft.solutions || ''); setSolutionFile(draft.solutionFile || []);
       if (draft.category) setCategory(draft.category); setExamName(draft.examName || ''); if (draft.examYear) setExamYear(draft.examYear);
-      setGenerateVoice(!!draft.generateVoice); setOpening(!!draft.opening); setExportVideo(draft.exportVideo !== false); setAsZip(draft.asZip !== false);
+      setGenerateVoice(!!draft.generateVoice); setOpening(!!draft.opening); setExportVideo(draft.exportVideo !== false); setAsZip(draft.asZip !== false); setInOrder(!!draft.inOrder);
       setRows(restoredRows(draft.rows));
     }).catch(() => undefined).finally(() => { if (live) setRestored(true); });
     return () => { live = false; };
   }, [owner]);
   useEffect(() => { batchVideoCache.set(owner, videos); }, [owner, videos]);
-  const draft = { images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, rows };
+  const draft = { images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, inOrder, rows };
   const latest = useRef(draft);
   latest.current = draft;
   const saveDraft = useRef<() => void>(() => undefined);
@@ -87,16 +92,35 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   useEffect(() => {
     const timer = setTimeout(() => saveDraft.current(), 600);
     return () => clearTimeout(timer);
-  }, [restored, owner, images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, rows]);
+  }, [restored, owner, images, audios, solutions, solutionFile, category, examName, examYear, generateVoice, opening, exportVideo, asZip, inOrder, rows]);
   // Leaving the page (or opening a question) saves at once, without waiting for the timer.
   useEffect(() => () => saveDraft.current(), []);
 
-  const plan = useMemo(() => buildBatchPlan(images, solutions, audios), [images, solutions, audios]);
+  const plan = useMemo(() => buildBatchPlan(images, solutions, audios, inOrder), [images, solutions, audios, inOrder]);
   const runnable = plan.items.filter(i => !i.problems.length);
   const voiceChars = generateVoice ? runnable.filter(i => !i.audio).reduce((sum, i) => sum + (i.solution?.trim().length || 0), 0) : 0;
 
+  /** Files dropped or chosen in any box go where they belong, beside the ones chosen before; an emptied box empties only itself. */
+  const take = (clear: () => void) => async (files: File[]) => {
+    if (!files.length) { clear(); return; }
+    try {
+      const { images: pictures, audios: sounds, texts, left } = await sortBatchFiles(files);
+      const text = texts.length ? await readSolutionFiles(texts) : '';
+      if (pictures.length) setImages(previous => addFiles(previous, pictures));
+      if (sounds.length) setAudios(previous => addFiles(previous, sounds));
+      if (texts.length) { setSolutionFile(texts); setSolutions(text); }
+      if (left.length) toast.warning(`Alınmayan dosyalar: ${left.slice(0, 5).join(', ')}${left.length > 5 ? '…' : ''}`, { description: 'Görsel (PNG, JPG), MP3, Word (.docx), metin (.txt) ve ZIP alınır.' });
+    } catch (e) {
+      toast.error('Dosyalar okunamadı.', { description: e instanceof Error ? e.message : undefined });
+    }
+  };
+
   // OCR models load while the teacher is still choosing files.
-  useEffect(() => { if (images.length) localOcrService.warmUp(); }, [images.length]);
+  useEffect(() => {
+    if (!images.length) return;
+    const url = URL.createObjectURL(images[0]);
+    void localOcrService.warmUp(url).finally(() => URL.revokeObjectURL(url));
+  }, [images.length]);
   // Leaving the page while a batch runs stops it (asked first); finished questions stay saved.
   useEffect(() => {
     if (!registerLeaveGuard) return;
@@ -203,15 +227,15 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
    * The waiting videos as their questions are saved now: a question edited after the batch (marks, voice)
    * is drawn again first, so a download never carries the marks the batch made before the teacher's changes.
    */
-  async function currentVideos(list: Record<number, BatchVideo>): Promise<Record<number, BatchVideo>> {
+  async function currentVideos(list: Record<number, BatchVideo>) {
     const notice = toast.loading('Videolar soruların son hâliyle karşılaştırılıyor…');
     try {
-      const { videos: current, redrawn } = await refreshEditedVideos(list, {
+      const current = await refreshEditedVideos(list, {
         load: id => projectRepository.getById(id),
         render: (project, number) => exportProjectVideo(project, percent =>
           toast.loading(`Soru ${number} düzenlenmiş; videosu son hâliyle yeniden hazırlanıyor… %${percent}`, { id: notice })),
       });
-      if (redrawn.length) setVideos(previous => ({ ...previous, ...Object.fromEntries(redrawn.map(n => [n, current[n]])) }));
+      if (current.redrawn.length) setVideos(previous => ({ ...previous, ...Object.fromEntries(current.redrawn.map(n => [n, current.videos[n]])) }));
       toast.dismiss(notice);
       return current;
     } catch (e) {
@@ -225,8 +249,10 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
     setPreparing(true);
     void (async () => {
       const current = await currentVideos(list);
-      const entries = await Promise.all(Object.values(current).map(async v => ({ name: v.name, data: new Uint8Array(await v.blob.arrayBuffer()) })));
+      const entries = await Promise.all(Object.values(current.videos).map(async v => ({ name: v.name, data: new Uint8Array(await v.blob.arrayBuffer()) })));
       entries.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+      // The list a teacher fills upload forms from: title, topic, answer and length of each video.
+      entries.push({ name: 'video-bilgileri.csv', data: new TextEncoder().encode(videoInfoCsv(current.projects)) });
       saveFile(createZip(entries), `${zipSafeName(examName.trim() || 'Toplu üretim')} – videolar.zip`);
     })().catch(() => toast.error('ZIP dosyası hazırlanamadı.', { description: 'İnternet bağlantınızı kontrol edip yeniden deneyin.' }))
       .finally(() => setPreparing(false));
@@ -236,18 +262,20 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
   function downloadOne(number: number) {
     setPreparing(true);
     currentVideos({ [number]: videos[number] })
-      .then(current => saveFile(current[number].blob, current[number].name))
+      .then(({ videos: current }) => saveFile(current[number].blob, current[number].name))
       .catch(() => toast.error('Video hazırlanamadı.', { description: 'İnternet bağlantınızı kontrol edip yeniden deneyin.' }))
       .finally(() => setPreparing(false));
   }
   const videoCount = Object.keys(videos).length;
   // The editor's "Önceki / Sonraki" go through the questions of this batch in order.
   const batchIds = plan.items.flatMap(i => rows[i.number]?.projectId ? [rows[i.number].projectId!] : []);
+  // Questions whose voice and marks are ready can be watched one after another before downloading.
+  const watchable = plan.items.flatMap(i => rows[i.number]?.stage === 'done' && rows[i.number].readiness !== 'blocked' ? [rows[i.number].projectId!] : []);
 
   /** Starts an empty batch; created questions stay in Sorularım. */
   async function clearAll() {
     if (!await confirm({ title: 'Toplu üretim temizlensin mi?', message: 'Seçilen dosyalar, çözüm metni ve tablo silinir. Oluşturulan sorular Sorularım listesinde kalır.', confirmLabel: 'Temizle', danger: true })) return;
-    setImages([]); setAudios([]); setSolutions(''); setSolutionFile([]); setRows({}); setVideos({}); setError('');
+    setImages([]); setAudios([]); setSolutions(''); setSolutionFile([]); setRows({}); setVideos({}); setInOrder(false); setError('');
   }
 
   const field = 'block w-full border rounded-lg p-2.5 mt-1 text-sm bg-white';
@@ -265,10 +293,10 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
 
     <div className="grid gap-4 md:grid-cols-2 pb-6 border-b border-[#E5E4DC]">
       <div className="space-y-4">
-        <FileDrop label="Soru görselleri" icon={ImageSquare} multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-          hint="Dosya adında soru numarası olmalı: soru_3.png, S3.jpg, 3.png." disabled={running} files={images} onFiles={setImages} />
-        <FileDrop label="MP3 dosyaları (isteğe bağlı)" icon={MusicNotes} multiple accept=".mp3,audio/mpeg,audio/mp3"
-          hint="Adında aynı soru numarası olan MP3 o soruya eşleşir." disabled={running} files={audios} onFiles={setAudios} />
+        <FileDrop label="Soru görselleri" icon={ImageSquare} multiple accept={BATCH_FILES}
+          hint="Bütün klasörü ya da ZIP’i de bırakabilirsiniz: görsel, MP3 ve Word dosyaları kendi yerine gider. Dosya adında soru numarası olsun: soru_3.png, 3.png." disabled={running} files={images} onFiles={take(() => setImages([]))} />
+        <FileDrop label="MP3 dosyaları (isteğe bağlı)" icon={MusicNotes} multiple accept=".mp3,audio/mpeg,audio/mp3,.zip" dropAccept={BATCH_FILES}
+          hint="Adında aynı soru numarası olan MP3 o soruya eşleşir." disabled={running} files={audios} onFiles={take(() => setAudios([]))} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="block text-sm font-semibold">Kategori
             <select className={field} value={category} disabled={running} onChange={e => setCategory(e.target.value)}>{QUESTION_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
@@ -307,18 +335,25 @@ export function BatchPage({ onOpenProject, registerLeaveGuard }: { onOpenProject
           placeholder={'Soru 1\nA şıkkı … olmaz.\nDoğru cevap C.\n\nSoru 2\n…'} className={`${field} font-normal leading-relaxed`} />
         <span className="block text-xs font-normal text-[#787670] mt-1">Her soru kendi satırında "Soru 3" başlığıyla başlamalı.</span>
       </label>
-      <FileDrop label="…ya da metin dosyası" icon={FileText} accept=".txt,.md,text/plain" disabled={running} files={solutionFile}
-        onFiles={async files => { setSolutionFile(files); if (files[0]) setSolutions(await files[0].text()); }} />
+      <FileDrop label="…ya da Word / metin dosyası" icon={FileText} multiple accept=".docx,.txt,.md,text/plain" dropAccept={BATCH_FILES} disabled={running} files={solutionFile}
+        onFiles={take(() => setSolutionFile([]))} />
       </div>
     </div>
 
     {error && <p role="alert" className="save-alert">{error}</p>}
-    {videoCount > 0 && !running && <div className="mt-4 flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#F4EDEB] border border-[#E5D5D2]">
+    {videoCount + watchable.length > 0 && !running && <div className="mt-4 flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#F4EDEB] border border-[#E5D5D2]">
       <FileZip size={24} className="text-[#8B1E2D]" />
-      <span className="mr-auto text-base font-semibold">{videoCount} video hazır.</span>
-      <button className="studio-primary" disabled={preparing} onClick={() => downloadZip()}><DownloadSimple size={18} />Hepsini ZIP olarak indir</button>
+      <span className="mr-auto text-base font-semibold">{videoCount ? `${videoCount} video hazır.` : `${watchable.length} soru hazır.`}</span>
+      {watchable.length > 0 && <button className="studio-secondary" onClick={() => setWatching(watchable)}><PlayCircle size={18} />Arka arkaya izle</button>}
+      {videoCount > 0 && <button className="studio-primary" disabled={preparing} onClick={() => downloadZip()}><DownloadSimple size={18} />Hepsini ZIP olarak indir</button>}
     </div>}
     {plan.unmatched.length > 0 && <p className="text-xs text-[#B45309] mt-4">Eşleşmeyen dosyalar: {plan.unmatched.join(' · ')}</p>}
+    {plan.orderable && !running && <label className="mt-3 flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={inOrder} onChange={e => setInOrder(e.target.checked)} />
+      Numarasız dosyaları adlarının sırasıyla sorulara eşleştir (tablodaki küçük resimlerden kontrol edin)
+    </label>}
+    {watching && <SequencePlayer ids={watching} titles={Object.fromEntries(plan.items.map(i => [rows[i.number]?.projectId ?? '', `Soru ${i.number}`]))}
+      onClose={() => setWatching(null)} onOpen={id => { setWatching(null); onOpenProject(id, batchIds); }} />}
     <p className="library-count" role="status">{plan.items.length ? `${plan.items.length} soru bulundu · ${runnable.length} tanesi hazırlanabilir` : 'Dosyaları seçip çözüm metnini ekleyin.'}</p>
 
     {plan.items.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm text-left">
