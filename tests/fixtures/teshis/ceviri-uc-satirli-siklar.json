@@ -1,5 +1,5 @@
 {
- "note": "Çeviri sorusu (2025 YDT 74): üç satırlı A ve E şıkları; okunan uzun şıkların altı şıkta, satır satır çizilir.",
+ "note": "Çeviri sorusu (2025 YDT 74): üç satırlı A ve E şıkları; okunan uzun şıklar yalnız çerçevelenir, altları çizilmez (2026-12-24 hoca isteği).",
  "solutionText": "Önce Türkçe cümleyi okuyalım:\n“Amurriler, Kenanlılar’dan ayrılmış Sami kökenli bir halk olup Suriye’nin kuzeyinde, Fırat Nehri’nin batısında yaşamıştır.”\nŞimdi seçeneklerdeki cümlelere bakalım.\nA seçeneğinde şöyle deniyor:\nبَدَأَ الْأَمُورِيُّونَ بَعْدَ انْفِصَالِهِمْ عَنِ الْكَنْعَانِيِّينَ، وَهُمْ أَيْضًا شَعْبٌ سَامِيٌّ مِثْلُهُمْ، يَعِيشُونَ فِي شَمَالِيِّ سُورِيَا، وَغَرْبِيِّ نَهْرِ الْفُرَاتِ.\nA seçeneği olmaz. Burada “Kenanlılar gibi Sami bir halk” anlamı verilmiş ve yapı Türkçe cümleyi tam karşılamamıştır.\nB seçeneğinde şöyle deniyor:\nكَانَتِ الْمَنَاطِقُ الشَّمَالِيَّةُ وَغَرْبِيُّ نَهْرِ الْفُرَاتِ مَوْطِنَ الْأَمُورِيِّينَ الَّذِينَ تَفَرَّعُوا عَنِ الْكَنْعَانِيِّينَ السَّامِيِّينَ.\nB seçeneği olmaz. “Sami” ifadesi Amurrileri değil, Kenanlıları niteleyecek şekilde verilmiştir.\nC seçeneğinde şöyle deniyor:\nلَقَدْ عَاشَ الْأَمُورِيُّونَ، وَهُمْ فَرْعٌ سَامِيٌّ تَشَعَّبَ عَنِ الْكَنْعَانِيِّينَ، فِي غَرْبِيِّ سُورِيَا، شَمَالِيِّ نَهْرِ الْفُرَاتِ.\nC seçeneği olmaz. Türkçe cümlede “Suriye’nin kuzeyi ve Fırat’ın batısı” denirken burada “Suriye’nin batısı ve Fırat’ın kuzeyi” denilerek yönler değiştirilmiştir.\nD seçeneğinde şöyle deniyor:\nالْأَمُورِيُّونَ شَعْبٌ سَامِيُّ الْأَصْلِ، مُتَفَرِّعٌ عَنِ الْكَنْعَانِيِّينَ، عَاشُوا فِي شَمَالِيِّ سُورِيَا، غَرْبِيِّ نَهْرِ الْفُرَاتِ.\nBu seçenek, Amurrilerin Sami kökenli olduğunu, Kenanlılardan ayrıldığını ve Suriye’nin kuzeyinde, Fırat Nehri’nin batısında yaşadığını doğru biçimde vermektedir.\nE seçeneğinde şöyle deniyor:\nاِنْفَصَلَ الْأَمُورِيُّونَ، وَهُمْ مِنْ أَصْلٍ سَامِيٍّ، عَنِ الْكَنْعَانِيِّينَ وَبَدَؤُوا يَعِيشُونَ فِي شَمَالِيِّ سُورِيَا، غَرْبِيِّ نَهْرِ الْفُرَاتِ.\nE seçeneği olmaz. وَبَدَؤُوا يَعِيشُونَ ifadesi “yaşamaya başladılar” anlamını eklemektedir. Türkçe cümlede böyle bir başlangıç anlamı yoktur.\nBu nedenle doğru cevap D seçeneğidir.",
  "words": [
   {
@@ -1243,55 +1243,6 @@
  },
  "expect": {
   "passageLines": [],
-  "phrases": [
-   {
-    "y": 0.358,
-    "phrase": "بَدَأَ الْأَمُورِيُّونَ بَعْدَ انْفِصَالِهِمْ عَنِ الْكَنْعَانِيِّينَ، وَهُمْ"
-   },
-   {
-    "y": 0.401,
-    "phrase": "أَيْضًا شَعْبٌ سَامِيٌّ مِثْلُهُمْ، يَعِيشُونَ فِي شَمَالِيِّ سُورِيَا،"
-   },
-   {
-    "y": 0.448,
-    "phrase": "وَغَرْبِيِّ نَهْرِ الْفُرَاتِ"
-   },
-   {
-    "y": 0.516,
-    "phrase": "كَانَتِ الْمَنَاطِقُ الشَّمَالِيَّةُ وَغَرْبِيُّ نَهْرِ الْفُرَاتِ مَوْطِنَ"
-   },
-   {
-    "y": 0.557,
-    "phrase": "الْأَمُورِيِّينَ الَّذِينَ تَفَرَّعُوا عَنِ الْكَنْعَانِيِّينَ السَّامِيِّينَ"
-   },
-   {
-    "y": 0.634,
-    "phrase": "لَقَدْ عَاشَ الْأَمُورِيُّونَ، وَهُمْ فَرْعٌ سَامِيٌّ تَشَعَّبَ عَنِ"
-   },
-   {
-    "y": 0.68,
-    "phrase": "الْكَنْعَانِيِّينَ، فِي غَرْبِيِّ سُورِيَا، شَمَالِيِّ نَهْرِ الْفُرَاتِ"
-   },
-   {
-    "y": 0.749,
-    "phrase": "الْأَمُورِيُّونَ شَعْبٌ سَامِيُّ الْأَصْلِ، مُتَفَرِّعٌ عَنِ الْكَنْعَانِيِّينَ،"
-   },
-   {
-    "y": 0.795,
-    "phrase": "عَاشُوا فِي شَمَالِيِّ سُورِيَا، غَرْبِيِّ نَهْرِ الْفُرَاتِ"
-   },
-   {
-    "y": 0.864,
-    "phrase": "اِنْفَصَلَ الْأَمُورِيُّونَ، وَهُمْ مِنْ أَصْلٍ سَامِيٍّ، عَنِ"
-   },
-   {
-    "y": 0.91,
-    "phrase": "الْكَنْعَانِيِّينَ وَبَدَؤُوا يَعِيشُونَ فِي شَمَالِيِّ سُورِيَا، غَرْبِيِّ نَهْرِ"
-   },
-   {
-    "y": 0.95,
-    "phrase": "الْفُرَاتِ"
-   }
-  ]
+  "phrases": []
  }
 }

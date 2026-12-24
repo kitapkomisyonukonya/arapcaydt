@@ -189,7 +189,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           '**✓ Doğru bilgi** ve **✗ Yanlış bilgi** (yuvarlaksız tik ve çarpı): Bir ifadenin doğru ya da yanlış olduğunu gösterir, cevapla ilgisi yoktur. Rengi yeşil, kırmızı ya da siyah olabilir. Bunlar da videonun sonuna kadar kalır.',
           '**◎ Çerçeve**: Bir şıktan ya da ifadeden bahsedilirken onu çerçeveye alır, sonra kalkar.',
           '**◯ Daire** (kırmızı): Bir kelimenin ya da şıkkın etrafına elle çizilmiş gibi bir halka çizer; süresi bitince kalkar.',
-          '**▁ Altı çizgi**: İfade okunurken altı kelime kelime çizilir. Çözüm uzun bir Arapça şıkkı (beş kelimeden uzun) okurken o şıkkın satırlarının altı da okundukça çizilir.',
+          '**▁ Altı çizgi**: İfade okunurken altı kelime kelime çizilir. Okunan şıkların altı kendiliğinden çizilmez; şık zaten çerçeveyle gösterilir. İsterseniz ▁ aracıyla elle çizebilirsiniz.',
           '**▮ Vurgu**: İfadenin üstünden fosforlu kalem gibi geçer.',
           'Doğru cevap söylendiyse videonun sonunda kısa bir **Doğru cevap** kartı çıkar (ayarlar satırındaki **Kapanış kartı** ile kapatılabilir).',
         ],

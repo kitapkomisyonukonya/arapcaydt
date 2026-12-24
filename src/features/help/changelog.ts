@@ -8,6 +8,19 @@ export interface NewsEntry { id: string; date: string; title: string; groups: { 
 
 export const NEWS: NewsEntry[] = [
   {
+    id: '2026-12-24',
+    date: '24 Aralık 2026',
+    title: 'Şıkların altı çizilmiyor',
+    groups: [
+      {
+        title: 'İşaretler',
+        items: [
+          { text: 'Çözüm bir şıkkı okurken stüdyo artık o şıkkın altını çizmiyor; şık zaten çerçeveyle gösteriliyor. Böylece yanlış yere düşen çizgileri tek tek silmeniz gerekmiyor. Eski sorularda **İşaretleri yeniden hazırla**’ya basınca bu çizgiler kalkar.', help: 'isaretler' },
+        ],
+      },
+    ],
+  },
+  {
     id: '2026-12-23',
     date: '23 Aralık 2026',
     title: 'Okunamayan dosya ne yapılacağını söylüyor',

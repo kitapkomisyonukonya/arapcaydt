@@ -3,7 +3,7 @@ import { localOcrService } from '../ocr/localOcrService';
 import { detectYdtQuestionRegions, dropAnswerBadge } from '../ocr/ydtQuestionDetector';
 import { extractArabicPhrases, normalizeArabic } from '../ocr/arabicMatcher';
 import { findPassages } from '../ocr/passageMatcher';
-import { planArabicMarks, wordsOutside } from './arabicMarks';
+import { optionReadAt, planArabicMarks, wordsOutside } from './arabicMarks';
 import { parseSolutionSemantics } from '../analysis/solutionParser';
 import { alignEventsWithNarration, alignSolutionNarration } from '../analysis/timelineAligner';
 import { OCRProgress, OCRResult } from '../ocr/ocrTypes';
@@ -146,12 +146,11 @@ export class LocalVideoPipeline {
 
     const options = finalRegions.filter(r => r.type.startsWith('option'));
     const stemWords = wordsOutside(ocrResult.words, options);
-    const { passageMatches, arabicMatches } = planArabicMarks(solutionText, stemWords, ocrResult.arabicStemWords, suppressed, options, ocrResult.words,
+    const { passageMatches, arabicMatches } = planArabicMarks(solutionText, stemWords, ocrResult.arabicStemWords, suppressed, options,
       layout.regions.find(r => r.id === 'question-root'));
     const passages = findPassages(solutionText);
-    // A long Arabic sentence read as an option is underlined in the option: it is not a passage to find.
-    const readInOption = (p: typeof passages[number]) => arabicMatches.some(m => m.region.id.startsWith('option-')
-      && m.sourceStart !== undefined && m.sourceStart >= p[0].from && m.sourceStart < p[p.length - 1].to);
+    // A long Arabic sentence read as an option ("A) …") is shown by the option's frame: it is not a passage to find.
+    const readInOption = (p: typeof passages[number]) => !!optionReadAt(solutionText, p[0].from);
     const optionReads = passages.filter(readInOption);
     const realPassages = passages.filter(p => !readInOption(p));
     const missedPassages = realPassages.filter(p => !passageMatches.some(m => m.passageEnd === p[p.length - 1].to));
@@ -257,7 +256,7 @@ export class LocalVideoPipeline {
         realPassages.length
           ? `Çözümde ${realPassages.length} Arapça paragraf var; görselde ${new Set(passageMatches.map(m => m.region.id)).size} satırı bulundu.`
           : optionReads.length ? '' : 'Çözümde 10 kelimeden uzun kesintisiz bir Arapça paragraf yok.',
-        optionReads.length ? `Okunan ${optionReads.length} uzun şıkkın altı şıkların kendi satırlarında çiziliyor.` : '',
+        optionReads.length ? `Okunan ${optionReads.length} uzun şık yalnız çerçeveyle gösteriliyor.` : '',
       ].filter(Boolean).join(' '),
     };
   }

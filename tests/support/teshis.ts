@@ -40,7 +40,7 @@ export function replay(teshis: Teshis): Marks {
     ? detectYdtQuestionRegions({ text: '', imageWidth: teshis.image.width, imageHeight: teshis.image.height, words, lines: [],
       optionMarkers: optionMarkersFrom(words) }).regions.filter(r => r.type.startsWith('option'))
     : teshis.regions.filter(r => r.type.startsWith('option')) as AnnotationRegion[];
-  const { passageMatches, arabicMatches } = planArabicMarks(teshis.solutionText, wordsOutside(words, options), undefined, new Set(), options, words);
+  const { passageMatches, arabicMatches } = planArabicMarks(teshis.solutionText, wordsOutside(words, options), undefined, new Set(), options);
   const mark = (m: { region: { y: number; height: number }; phrase: string }) => ({ y: Math.round((m.region.y + m.region.height / 2) * 1000) / 1000, phrase: m.phrase });
   const lines = new Set(passageMatches.map(m => m.region));
   return {

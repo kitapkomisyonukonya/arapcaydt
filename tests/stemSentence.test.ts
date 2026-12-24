@@ -20,7 +20,7 @@ const options: AnnotationRegion[] = (['a', 'b', 'c', 'd', 'e'] as const).map((l,
   ({ id: `option-${l}`, label: l.toUpperCase(), type: `option-${l}` as const, x: .06, y: .46 + k * .09, width: .09, height: .058 }));
 
 test('the question\'s own sentence read first is underlined across its line even when the reader garbled it', () => {
-  const { passageMatches, arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(), options, words, root);
+  const { passageMatches, arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(), options, root);
   assert.equal(passageMatches.length, 1);
   const line = arabicMatches.find(m => m.region.id === 'arabic-stem-line-1')!;
   assert.ok(line.region.x < .66 && line.region.x + line.region.width > .94, JSON.stringify(line.region));
@@ -30,24 +30,24 @@ test('the question\'s own sentence read first is underlined across its line even
 
 test('no line when nothing of the sentence is read on the question', () => {
   const other = [word('CE', .90, .335, .05), word('Cla', .828, .335)];
-  const { arabicMatches } = planArabicMarks(SOLUTION, other, [], new Set(), options, other, root);
+  const { arabicMatches } = planArabicMarks(SOLUTION, other, [], new Set(), options, root);
   assert.ok(!arabicMatches.some(m => m.region.id.startsWith('arabic-stem-')));
 });
 
 test('a deleted sentence line stays deleted', () => {
-  const { arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(['arabic-stem-line-1']), options, words, root);
+  const { arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(['arabic-stem-line-1']), options, root);
   assert.ok(!arabicMatches.some(m => m.region.id.startsWith('arabic-stem-')));
 });
 
 test('Arabic of the solution panel below the options is not the question\'s sentence', () => {
   const panel = [word('ليت', .60, .64), word('يعود', .53, .64)];
   const wide = { x: .5, y: .3, width: .45, height: .4 };
-  const { arabicMatches } = planArabicMarks(SOLUTION.replace('كَتَبَ الطّالِبُ', 'لَيْتَ يَعُودُ'), panel, [], new Set(), options, panel, wide);
+  const { arabicMatches } = planArabicMarks(SOLUTION.replace('كَتَبَ الطّالِبُ', 'لَيْتَ يَعُودُ'), panel, [], new Set(), options, wide);
   assert.ok(!arabicMatches.some(m => m.region.id.startsWith('arabic-stem-')));
 });
 
 test('with the options unread the question\'s text is not looked for', () => {
-  const { arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(), options.slice(4), words, root);
+  const { arabicMatches } = planArabicMarks(SOLUTION, words, [], new Set(), options.slice(4), root);
   assert.ok(!arabicMatches.some(m => m.region.id.startsWith('arabic-stem-')));
 });
 
@@ -59,7 +59,7 @@ Doğru cevap: E`;
 const panelWords = [...words, word('الرسالة', .70, .55), word('حقيبة', .78, .60)];
 
 test('a word of the question\'s sentence is not underlined in the solution panel beside the options', () => {
-  const { arabicMatches } = planArabicMarks(PANEL, panelWords, [], new Set(), options, panelWords, root);
+  const { arabicMatches } = planArabicMarks(PANEL, panelWords, [], new Set(), options, root);
   const inPanel = arabicMatches.filter(m => m.region.y > .45 && m.region.x > .5).map(m => m.phrase);
   // The question's word points at the question; a word only the panel has stays.
   assert.deepEqual(inPanel, ['حَقِيبَةٌ']);
