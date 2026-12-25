@@ -19,7 +19,7 @@ interface World {
   role: string;
   activity: Row[];
   keys: Row[];
-  google: Array<{ key: string; what: string }>;
+  google: Array<{ key: string; what: string; languages?: string[] }>;
   eleven: number;
   /** narrationSource.audioUrl as stored in the (teacher-editable) project JSON. */
   audioUrl?: unknown;
@@ -93,7 +93,7 @@ function install(world: World) {
       if (url.pathname === '/upload-session') return json({ file: { uri: 'files/abc', name: 'files/abc', mimeType: 'audio/wav' } });
       if (method === 'DELETE') return json({});
       const model = url.pathname === '/v1beta/interactions' ? 'transcribe' : decodeURIComponent(url.pathname.split('/models/')[1].split(':')[0]);
-      world.google.push({ key, what: model });
+      world.google.push({ key, what: model, ...(model === 'transcribe' && { languages: JSON.parse(init.body).generation_config.transcription_config.language_codes }) });
       const { status, body } = world.answer(key, model);
       if (status !== 200) return json(body || { error: { message: 'err' } }, status);
       if (model === 'transcribe') return json(body || { steps: [{ content: [{ annotations: [{ type: 'word_info', text: 'Doğru', start_offset: '0.1s', end_offset: '0.4s' }] }] }] });
@@ -288,7 +288,7 @@ test('a Transcribe reply without word timings is logged with its shape, not its 
   assert.ok(!world.activity.some(a => a.detail.includes('Doğru cevap')), 'no transcript text is stored');
 });
 
-test('a transcript that left out the Turkish is not used: the shared key is spared and ElevenLabs takes over', async () => {
+test('a transcript that left out the Turkish is not used: asked once more with both languages, then ElevenLabs takes over', async () => {
   const { default: align } = await import('../api/gemini/align-project');
   // Rabia Hoca's question: Transcribe wrote the Arabic sentence and "عام 2019", nothing of the Turkish.
   const arabicOnly = { status: 200, body: { steps: [{ content: [{ annotations: ['عثر', 'على', 'أول', 'الكتابات', 'عام', '2019']
@@ -298,8 +298,8 @@ test('a transcript that left out the Turkish is not used: the shared key is spar
   const r = await call(align, 'POST', { projectId: 'p1' });
   assert.equal(r.payload.code, 'GEMINI_TRANSCRIBE_ERROR');
   assert.match(r.payload.error, /Türkçe kısmı yazmadı/);
-  assert.equal(world.google.filter(g => g.what === 'transcribe').length, 1, 'not repeated on the shared key');
-  assert.equal(world.activity[0].state, 'failed');
+  assert.deepEqual(world.google.filter(g => g.what === 'transcribe').map(g => [g.key, g.languages]), [[TEACHER_KEY, []], [TEACHER_KEY, ['tr-TR', 'ar-EG']]], 'one hinted retry, not repeated on the shared key');
+  assert.deepEqual(world.activity.map(a => a.state), ['failed', 'failed']);
 
   // A transcript with the Turkish in it is kept as before.
   world.google = []; world.activity = [];
@@ -308,6 +308,17 @@ test('a transcript that left out the Turkish is not used: the shared key is spar
   const ok = await call(align, 'POST', { projectId: 'p1' });
   assert.equal(ok.status, 200);
   assert.equal(ok.payload.words.length, words.length);
+  assert.equal(world.google.filter(g => g.what === 'transcribe').length, 1, 'a good transcript is not asked again');
+
+  // The hinted retry wrote the Turkish: its timings are used.
+  world.google = []; world.activity = [];
+  const full = world.answer('', '');
+  let asked = 0;
+  world.answer = () => asked++ ? full : arabicOnly;
+  const second = await call(align, 'POST', { projectId: 'p1' });
+  assert.equal(second.status, 200);
+  assert.equal(second.payload.words.length, words.length);
+  assert.deepEqual(world.activity.map(a => a.state), ['failed', 'succeeded']);
 });
 
 test('ElevenLabs Forced Alignment stops at the per-teacher daily cap', async () => {

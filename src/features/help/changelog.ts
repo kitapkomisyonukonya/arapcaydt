@@ -37,6 +37,12 @@ export const NEWS: NewsEntry[] = [
           { text: 'Soruları seçip **Videolarını indir (ZIP)**’e basarsanız hepsinin videosu tek dosyada iner; soruları tek tek açmanız gerekmez.', help: 'soru-listesi' },
         ],
       },
+      {
+        title: 'Ses',
+        items: [
+          { text: 'Çözüm uzun bir Arapça parçayla başlayınca Google bazen seste yalnız Arapçayı duyuyor, Türkçe kelimelerin zamanını vermiyordu. Artık böyle olursa stüdyo iki dili de söyleyip bir kez daha soruyor.', help: 'seslendirme' },
+        ],
+      },
     ],
   },
   {

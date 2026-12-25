@@ -10,6 +10,8 @@ import {
 
 export const config = { maxDuration: 120 };
 const REQUEST_BUDGET_MS = 100_000;
+/** The narration's languages, as Transcribe language hints (BCP-47). */
+const SPOKEN_LANGUAGES = ['tr-TR', 'ar-EG'];
 
 function parseOffset(value: unknown): number | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -114,20 +116,24 @@ async function handler(req: ApiRequest, res: ApiResponse) {
   const failures: string[] = [];
   let lastStatus = 502;
   const deadline = Date.now() + REQUEST_BUDGET_MS;
+  // Google first finds the languages itself. Only when it left the Turkish out is it asked once more, told both.
+  let languages: string[] = [];
   for (const lane of lanes) {
     let result: TranscribeResult | undefined;
     // A per-minute 429 or a request that never reached Google is retried once on the teacher's
     // own key before the shared key is used; a daily quota or a bad key moves on at once.
-    for (let attempt = 0; attempt < (lane.source === 'teacher' ? 2 : 1); attempt++) {
+    let attempts = lane.source === 'teacher' ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining < 15_000) break;
-      if (attempt) await new Promise(resolve => setTimeout(resolve, retryDelayMs(result!.raw)));
-      result = await transcribe(lane.key, bytes, mimeType, projectId, deadline - Date.now());
+      if (result && transient(result)) await new Promise(resolve => setTimeout(resolve, retryDelayMs(result!.raw)));
+      result = await transcribe(lane.key, bytes, mimeType, projectId, deadline - Date.now(), languages);
       const gap = result.words?.length ? missingTurkish(result.words, solutionText) : '';
-      if (gap) result = { status: 200, raw: '', error: gap };
+      if (gap) result = { status: 200, raw: '', error: languages.length ? `${gap} Dil ipucu verildi.` : gap };
       await recordUsage(member.user.id, projectId, [{ kind: 'gemini_transcribe', state: result.words ? 'succeeded' : 'failed',
         detail: usageDetail(TRANSCRIBE_MODEL, result.status, !result.words && isDailyQuotaError(result.status, result.raw),
           result.words ? '' : quotaTag(result.status, result.raw), result.words ? '' : result.error), keySource: lane.source }]);
+      if (gap && !languages.length) { languages = SPOKEN_LANGUAGES; attempts = attempt + 2; continue; }
       if (result.words?.length || !transient(result)) break;
     }
     if (!result) { failures.push('Süre doldu.'); break; }
@@ -143,14 +149,17 @@ async function handler(req: ApiRequest, res: ApiResponse) {
     // Google's Transcribe model is overloaded (503): it is overloaded on the shared key too, and every
     // overloaded answer still counts against that key's 25 a day. The next timing service takes over.
     if (result.status >= 500) break;
+    // Google refused the language hint itself: it would refuse it on the shared key too.
+    if (result.status === 400 && languages.length) break;
   }
   return res.status(lastStatus).json({ error: failures.join(' · '), code: 'GEMINI_TRANSCRIBE_ERROR' });
 }
 
 /**
  * Transcribe sometimes takes a Turkish–Arabic narration for Arabic only: it writes the Arabic
- * sentences and leaves the Turkish out (or turns it into Arabic). Those timings cannot place
- * the solution's sentences, so they are not used; the text-based ElevenLabs alignment takes over.
+ * sentences and leaves the Turkish out (or turns it into Arabic), mostly when the solution opens
+ * with a long Arabic passage. Those timings cannot place the solution's sentences, so they are not
+ * used: Transcribe is asked once more with both languages named, then ElevenLabs takes over.
  * Returns why, or '' when the Turkish was written.
  */
 export function missingTurkish(words: Array<{ text: string }>, solutionText: string): string {
@@ -204,7 +213,7 @@ export function describeResponse(payload: any): string {
 interface TranscribeResult { status: number; raw: string; error?: string; words?: Array<{ text: string; start: number; end: number }> }
 
 /** One Transcribe request with one key; status 0 means the model was never called (upload/network failure). */
-async function transcribe(apiKey: string, bytes: Buffer, mimeType: string, projectId: string, budgetMs: number): Promise<TranscribeResult> {
+async function transcribe(apiKey: string, bytes: Buffer, mimeType: string, projectId: string, budgetMs: number, languages: string[]): Promise<TranscribeResult> {
   const deadline = Date.now() + budgetMs;
   let uploadedName = '';
   let status = 0;
@@ -228,7 +237,7 @@ async function transcribe(apiKey: string, bytes: Buffer, mimeType: string, proje
         }],
         generation_config: {
           transcription_config: {
-            language_codes: [],
+            language_codes: languages,
             mode: {
               type: 'verbatim',
               timestamp_granularities: ['word'],
